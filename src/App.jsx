@@ -322,7 +322,7 @@ export default function App() {
 
   const WELCOME_MESSAGE = {
     role: 'assistant',
-    text: '안녕하세요! 등록된 자료실 파일과 Q&A 아카이브만을 근거로 답변하는 5단계 BK21 AI 검색 도우미입니다. 이 대화 내용은 현재 접속한 사용자 본인에게만 표시되며 다른 이용자와 공유되지 않습니다.',
+    text: '안녕하세요! 2. Q&A 정보만을 근거로 답변하는 5단계 BK21 AI 검색 도우미입니다. 이 대화 내용은 현재 접속한 사용자 본인에게만 표시되며 다른 이용자와 공유되지 않습니다.',
     isWelcome: true,
   };
   const [messages, setMessages] = useState([WELCOME_MESSAGE]);
@@ -948,15 +948,6 @@ export default function App() {
     setIsAiLoading(true);
     await savePrivateMessage({ role: 'user', text: query });
 
-    const resourcesContext = displayResources
-      .map(
-        (r, i) =>
-          `[자료 ${i + 1}] 자료명: ${r.title} | 출처: ${r.source} | 파일명: ${
-            r.fileName
-          } | 등록일: ${r.date}\n내용:\n${r.content || '(본문 텍스트 없음)'}`
-      )
-      .join('\n\n');
-
     const qasContext = displayQas
       .map(
         (q, i) =>
@@ -968,16 +959,13 @@ export default function App() {
       )
       .join('\n\n');
 
-    const systemPrompt = `당신은 '5단계 BK21 사업 준비 업무 허브'의 근거 기반 AI 검색 도우미입니다.
+    const systemPrompt = `당신은 '5단계 BK21 사업 준비 업무 허브'의 Q&A 검색 도우미입니다.
 반드시 아래 규칙을 엄격하게 준수하세요:
-1. 현재 제공된 [자료실 문서]와 [Q&A 아카이브]에 있는 내용에만 근거하여 답변하세요.
-2. 자료에 근거가 없거나 답변을 확실할 수 없는 경우 절대 추측하거나 일반 상식으로 보완하지 말고 반드시 "등록된 자료에서 확인되지 않습니다."라고만 안내하세요.
-3. 답변을 할 때는 본문 답변 아래에 반드시 "[근거 출처]"라는 표제를 붙이고, 근거가 된 파일명(또는 Q&A 제목 및 출처), 페이지/항목명, 해당 원문 발췌 내용을 함께 제시하세요.`;
+1. 현재 제공된 [2. Q&A 정보]에 있는 내용에만 근거하여 답변하세요.
+2. Q&A 정보에 근거가 없거나 답변을 확실할 수 없는 경우 절대 추측하거나 일반 상식으로 보완하지 말고 반드시 "등록된 Q&A 정보에서 확인되지 않습니다."라고만 안내하세요.
+3. 답변은 반드시 "답변 내용 [출처]" 형식으로 작성하세요. (예: 박사수료생 연구장학금은 월 130만 원 이상 지원됩니다. [Q&A: 박사수료생의 연구장학금 지원 가능 여부 / BK21 홈페이지])`;
 
-    const userPrompt = `=== [자료실 문서] ===
-${resourcesContext || '등록된 자료 없음'}
-
-=== [Q&A 아카이브] ===
+    const userPrompt = `=== [2. Q&A 정보] ===
 ${qasContext || '등록된 Q&A 없음'}
 
 === [사용자 질문] ===
@@ -994,73 +982,12 @@ ${query}`;
         return;
       }
 
-      // 자료 공유실에 업로드된 원본 파일(PDF 등)을 직접 읽어 AI에 전달
-      const contentParts = [{ text: userPrompt }];
-      const supportedMimePrefixes = [
-        'application/pdf',
-        'image/',
-        'text/',
-      ];
-
-      for (const res of displayResources) {
-        if (res.isSeed) continue;
-        const mimeType = (res.fileType || '').toLowerCase();
-        const isPdf =
-          mimeType === 'application/pdf' ||
-          (res.fileName || '').toLowerCase().endsWith('.pdf');
-        const isSupported =
-          isPdf || supportedMimePrefixes.some((p) => mimeType.startsWith(p));
-        if (!isSupported) continue;
-
-        let dataUrl = res.fileUrl || '';
-        if (!dataUrl && res.hasChunks && isFirebaseConfigured && db) {
-          try {
-            const chunksSnap = await getDocs(
-              collection(
-                db,
-                'artifacts',
-                appId,
-                'public',
-                'data',
-                'resources',
-                res.id,
-                'fileChunks'
-              )
-            );
-            if (!chunksSnap.empty) {
-              const sorted = chunksSnap.docs
-                .map((d) => d.data())
-                .sort((a, b) => a.index - b.index);
-              dataUrl = sorted.map((c) => c.data).join('');
-            }
-          } catch (err) {
-            console.warn('AI file chunk load failed:', res.fileName, err);
-          }
-        }
-
-        if (dataUrl && dataUrl.includes(',')) {
-          const base64Data = dataUrl.split(',')[1];
-          // 너무 큰 요청 방지 (약 15MB 이하 base64만 첨부)
-          if (base64Data && base64Data.length < 20000000) {
-            contentParts.push({
-              text: `\n[첨부 원본 파일: ${res.title} (${res.fileName})]`,
-            });
-            contentParts.push({
-              inlineData: {
-                mimeType: isPdf ? 'application/pdf' : res.fileType,
-                data: base64Data,
-              },
-            });
-          }
-        }
-      }
-
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
       const response = await fetchWithBackoff(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [{ parts: contentParts }],
+          contents: [{ parts: [{ text: userPrompt }] }],
           systemInstruction: { parts: [{ text: systemPrompt }] },
         }),
       });
@@ -1068,7 +995,7 @@ ${query}`;
       const result = await response.json();
       const text =
         result?.candidates?.[0]?.content?.parts?.[0]?.text ||
-        '등록된 자료에서 확인되지 않습니다.';
+        '등록된 Q&A 정보에서 확인되지 않습니다.';
 
       await savePrivateMessage({ role: 'assistant', text });
     } catch (err) {
@@ -1105,29 +1032,11 @@ ${query}`;
     return matchSource && matchSearch;
   });
 
-  // Helper to highlight [근거 출처] box in AI answers
+  // Helper to render AI answers in '답변 [출처]' format
   const renderAiMessage = (text) => {
-    const marker = '[근거 출처]';
-    if (text.includes(marker)) {
-      const [mainPart, citationPart] = text.split(marker);
-      return (
-        <div className="space-y-3">
-          <div className="whitespace-pre-wrap leading-relaxed text-slate-800">
-            {mainPart.trim()}
-          </div>
-          <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-sm text-indigo-950">
-            <div className="mb-1.5 flex items-center gap-1.5 font-semibold text-indigo-800">
-              <BookOpen className="h-4 w-4" />
-              근거 출처 및 원문 확인
-            </div>
-            <div className="whitespace-pre-wrap leading-relaxed text-slate-700">
-              {citationPart.trim()}
-            </div>
-          </div>
-        </div>
-      );
-    }
-    const isNotFound = text.includes('등록된 자료에서 확인되지 않습니다');
+    const isNotFound =
+      text.includes('등록된 자료에서 확인되지 않습니다') ||
+      text.includes('등록된 Q&A 정보에서 확인되지 않습니다');
     return (
       <div
         className={`whitespace-pre-wrap leading-relaxed ${
@@ -1240,18 +1149,25 @@ ${query}`;
 
         <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
           <a
-            href="#section-ai"
+            href="#section-resources"
             className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800"
           >
-            <Sparkles className="h-4 w-4" />
-            1. 근거기반 AI검색 도우미
+            <FileText className="h-4 w-4" />
+            1. 자료 공유실
           </a>
           <a
-            href="#section-info"
+            href="#section-qa"
             className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
           >
-            <FileText className="h-4 w-4" />
-            2. 정보 공유실
+            <MessageSquare className="h-4 w-4" />
+            2. Q&A 정보
+          </a>
+          <a
+            href="#section-ai"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+          >
+            <Sparkles className="h-4 w-4" />
+            2-2. Q&A 검색 도우미
           </a>
           <a
             href="#section-dday"
@@ -1262,115 +1178,11 @@ ${query}`;
           </a>
         </nav>
 
-        <section
-          id="section-ai"
-          className="flex h-[380px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm scroll-mt-20"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-5 py-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-700 text-white">
-                <Sparkles className="h-4 w-4" />
-              </div>
-              <div>
-                <h2 className="text-sm font-bold text-slate-900">
-                  1. 근거기반 AI검색 도우미
-                </h2>
-                <p className="text-xs text-slate-500">
-                  현재 자료 {displayResources.length}건 · Q&A {displayQas.length}건을 실시간 참조합니다.
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
-                개인별 대화 분리 보호
-              </span>
-              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800">
-                출처 없는 추측 금지 모드
-              </span>
-              <button
-                onClick={handleClearMyChat}
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
-                title="현재 접속자의 대화 기록만 삭제"
-              >
-                내 대화 비우기
-              </button>
-            </div>
-          </div>
-
-          <div className="flex-1 space-y-4 overflow-y-auto p-5">
-            {messages.map((msg, idx) => (
-              <div
-                key={msg.id || idx}
-                className={`flex ${
-                  msg.role === 'user' ? 'justify-end' : 'justify-start'
-                }`}
-              >
-                <div
-                  className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm ${
-                    msg.role === 'user'
-                      ? 'bg-indigo-700 text-white'
-                      : msg.isError
-                      ? 'border border-red-200 bg-red-50 text-red-800'
-                      : 'border border-slate-200 bg-slate-50 text-slate-800'
-                  }`}
-                >
-                  {msg.role === 'user'
-                    ? msg.text
-                    : renderAiMessage(msg.text)}
-                </div>
-              </div>
-            ))}
-            {isAiLoading && (
-              <div className="flex justify-start">
-                <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                  <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                  등록된 자료와 Q&A에서 근거를 찾는 중...
-                </div>
-              </div>
-            )}
-            <div ref={chatEndRef} />
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              handleSendMessage();
-            }}
-            className="border-t border-slate-200 bg-slate-50 px-4 py-3"
-          >
-            <div className="flex items-center gap-2">
-              <input
-                type="text"
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder="등록된 자료와 Q&A를 바탕으로 질문하세요 (예: 박사수료생 연구장학금 기준은?)"
-                className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
-                disabled={isAiLoading}
-              />
-              <button
-                type="submit"
-                disabled={isAiLoading || !chatInput.trim()}
-                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-700 text-white transition hover:bg-indigo-800 disabled:bg-slate-300"
-                title="질문 전송"
-              >
-                <Send className="h-4 w-4" />
-              </button>
-            </div>
-          </form>
-        </section>
-
         <section id="section-info" className="space-y-6 scroll-mt-20 pt-2">
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-            <FileText className="h-5 w-5 text-indigo-700" />
-            <h2 className="text-lg font-bold text-slate-900">2. 정보 공유실</h2>
-          </div>
-
           <div id="section-resources" className="space-y-4 scroll-mt-20">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
               <FileText className="h-5 w-5 text-indigo-700" />
-              <h3 className="text-base font-bold text-slate-900">
-                1) 자료 공유실
-              </h3>
+              <h2 className="text-lg font-bold text-slate-900">1. 자료 공유실</h2>
             </div>
 
             <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
@@ -1504,11 +1316,11 @@ ${query}`;
           </div>
 
           <div id="section-qa" className="space-y-4 scroll-mt-20 pt-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
               <MessageSquare className="h-5 w-5 text-indigo-700" />
-              <h3 className="text-base font-bold text-slate-900">
-                2) Q&A 정보
-              </h3>
+              <h2 className="text-lg font-bold text-slate-900">
+                2. Q&A 정보
+              </h2>
             </div>
             <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
               <div className="flex flex-1 flex-wrap items-center gap-2">
@@ -1649,6 +1461,109 @@ ${query}`;
                   );
                 })
               )}
+            </div>
+          </div>
+
+          <div id="section-ai" className="space-y-4 scroll-mt-20 pt-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="h-5 w-5 text-indigo-700" />
+              <h3 className="text-base font-bold text-slate-900">
+                2-2. Q&A 검색 도우미
+              </h3>
+            </div>
+
+            <div className="flex h-[380px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-5 py-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-700 text-white">
+                    <Sparkles className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-sm font-bold text-slate-900">
+                      2-2. Q&A 검색 도우미
+                    </h4>
+                    <p className="text-xs text-slate-500">
+                      현재 2. Q&A 정보 {displayQas.length}건을 실시간 참조합니다.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
+                    개인별 대화 분리 보호
+                  </span>
+                  <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800">
+                    출처 없는 추측 금지 모드
+                  </span>
+                  <button
+                    onClick={handleClearMyChat}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
+                    title="현재 접속자의 대화 기록만 삭제"
+                  >
+                    내 대화 비우기
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 space-y-4 overflow-y-auto p-5">
+                {messages.map((msg, idx) => (
+                  <div
+                    key={msg.id || idx}
+                    className={`flex ${
+                      msg.role === 'user' ? 'justify-end' : 'justify-start'
+                    }`}
+                  >
+                    <div
+                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm ${
+                        msg.role === 'user'
+                          ? 'bg-indigo-700 text-white'
+                          : msg.isError
+                          ? 'border border-red-200 bg-red-50 text-red-800'
+                          : 'border border-slate-200 bg-slate-50 text-slate-800'
+                      }`}
+                    >
+                      {msg.role === 'user'
+                        ? msg.text
+                        : renderAiMessage(msg.text)}
+                    </div>
+                  </div>
+                ))}
+                {isAiLoading && (
+                  <div className="flex justify-start">
+                    <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                      <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+                      2. Q&A 정보에서 근거를 찾는 중...
+                    </div>
+                  </div>
+                )}
+                <div ref={chatEndRef} />
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSendMessage();
+                }}
+                className="border-t border-slate-200 bg-slate-50 px-4 py-3"
+              >
+                <div className="flex items-center gap-2">
+                  <input
+                    type="text"
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    placeholder="등록된 2. Q&A 정보를 바탕으로 질문하세요 (예: 박사수료생 연구장학금 기준은?)"
+                    className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                    disabled={isAiLoading}
+                  />
+                  <button
+                    type="submit"
+                    disabled={isAiLoading || !chatInput.trim()}
+                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-700 text-white transition hover:bg-indigo-800 disabled:bg-slate-300"
+                    title="질문 전송"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </section>
