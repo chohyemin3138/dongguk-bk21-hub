@@ -17,6 +17,12 @@ import {
   serverTimestamp,
 } from 'firebase/firestore';
 import {
+  getStorage,
+  ref as storageRef,
+  uploadBytes,
+  getDownloadURL,
+} from 'firebase/storage';
+import {
   FileText,
   MessageSquare,
   Sparkles,
@@ -54,8 +60,8 @@ const DEPLOY_FIREBASE_CONFIG = {
   messagingSenderId: '1061702566234',
   appId: '1:1061702566234:web:bebe0182be963ec247b363',
 };
-const DEPLOY_GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
-  (typeof process !== 'undefined' && process.env?.VITE_GEMINI_API_KEY) || ''; // Vercel 환경변수 또는 배포 시 API 키 입력
+const DEPLOY_GEMINI_API_KEY =
+  (typeof process !== 'undefined' && process.env?.VITE_GEMINI_API_KEY) || '';
 
 // ==========================================
 // 1. Firebase Initialization (with safe fallback)
@@ -78,11 +84,13 @@ const isFirebaseConfigured = Boolean(
 let app = null;
 let auth = null;
 let db = null;
+let storage = null;
 
 if (isFirebaseConfigured) {
   app = initializeApp(parsedFirebaseConfig);
   auth = getAuth(app);
   db = getFirestore(app);
+  storage = getStorage(app);
 }
 
 const appId = typeof __app_id !== 'undefined' ? __app_id : 'bk21-hub-default';
@@ -299,10 +307,12 @@ export default function App() {
     author: '',
     fileName: '',
     fileType: '',
+    fileUrl: '',
     content: '',
     note: '',
   });
-
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
   const [qaSearch, setQaSearch] = useState('');
   const [qaSourceFilter, setQaSourceFilter] = useState('전체');
   const [showQaModal, setShowQaModal] = useState(false);
@@ -338,7 +348,7 @@ export default function App() {
       if (savedNotice) setNotice(savedNotice);
       const savedMsgs = readLocal(LOCAL_KEYS.aiMessages, null);
       if (savedMsgs && savedMsgs.length > 0) setMessages(savedMsgs);
-      showToast('답변 내용을 포함한 Q&A 항목을 입력해 주세요.', 'error');
+      setUser({ uid: 'local-user' });
       return;
     }
 
@@ -572,6 +582,7 @@ export default function App() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    setSelectedFile(file);
     const ext = file.name.split('.').pop()?.toLowerCase();
     const isTextReadable = ['txt', 'md', 'csv', 'json', 'log'].includes(ext);
 
@@ -585,7 +596,7 @@ export default function App() {
           fileType: file.type || 'text/plain',
           content: prev.content ? `${prev.content}\n\n${text}` : text,
         }));
-        showToast('파일 내용이 자동으로 추출되어 입력란에 반영되었습니다.');
+        showToast('원본 파일이 첨부되었으며 텍스트가 자동 추출되었습니다.');
       };
       reader.readAsText(file);
     } else {
@@ -594,7 +605,7 @@ export default function App() {
         fileName: file.name,
         fileType: file.type || 'application/octet-stream',
       }));
-      showToast('파일이 첨부되었습니다.');
+      showToast('원본 파일이 첨부되었습니다. 등록 시 원본 그대로 업로드됩니다.');
     }
   };
 
@@ -608,38 +619,66 @@ export default function App() {
       showToast('파일첨부를 해주세요.', 'error');
       return;
     }
-    const newItem = {
-      title: resForm.title.trim(),
-      source: resForm.source,
-      date: resForm.date,
-      author: resForm.author.trim() || '대학원실/미기재',
-      fileName: resForm.fileName,
-      fileType: resForm.fileType || 'text/plain',
-      content: resForm.content.trim(),
-      note: resForm.note.trim(),
-    };
-    if (!isFirebaseConfigured || !db) {
-      const updated = [
-        { id: `local-res-${Date.now()}`, ...newItem },
-        ...resources,
-      ].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-      setResources(updated);
-      writeLocal(LOCAL_KEYS.resources, updated);
-      setResForm({
-        title: '',
-        source: '교육부',
-        date: new Date().toISOString().split('T')[0],
-        author: '',
-        fileName: '',
-        fileType: '',
-        content: '',
-        note: '',
-      });
-      setShowResModal(false);
-      showToast('자료가 로컬 자료실에 등록되었습니다.');
-      return;
-    }
+
+    setIsUploadingFile(true);
+    let uploadedFileUrl = resForm.fileUrl || '';
+
     try {
+      // 1. Firebase Storage에 실제 원본 파일 업로드
+      if (selectedFile && isFirebaseConfigured && storage) {
+        const safeName = `${Date.now()}_${selectedFile.name}`;
+        const fileRef = storageRef(
+          storage,
+          `artifacts/${appId}/resources/${safeName}`
+        );
+        await uploadBytes(fileRef, selectedFile);
+        uploadedFileUrl = await getDownloadURL(fileRef);
+      } else if (selectedFile && (!isFirebaseConfigured || !db)) {
+        // 로컬 모드에서는 Data URL로 원본 보관
+        uploadedFileUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = reject;
+          reader.readAsDataURL(selectedFile);
+        });
+      }
+
+      const newItem = {
+        title: resForm.title.trim(),
+        source: resForm.source,
+        date: resForm.date,
+        author: resForm.author.trim() || '대학원실/미기재',
+        fileName: resForm.fileName,
+        fileType: resForm.fileType || 'application/octet-stream',
+        fileUrl: uploadedFileUrl,
+        content: resForm.content.trim(),
+        note: resForm.note.trim(),
+      };
+
+      if (!isFirebaseConfigured || !db) {
+        const updated = [
+          { id: `local-res-${Date.now()}`, ...newItem },
+          ...resources,
+        ].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+        setResources(updated);
+        writeLocal(LOCAL_KEYS.resources, updated);
+        setResForm({
+          title: '',
+          source: '교육부',
+          date: new Date().toISOString().split('T')[0],
+          author: '',
+          fileName: '',
+          fileType: '',
+          fileUrl: '',
+          content: '',
+          note: '',
+        });
+        setSelectedFile(null);
+        setShowResModal(false);
+        showToast('원본 파일이 로컬 자료실에 등록되었습니다.');
+        return;
+      }
+
       await addDoc(
         collection(db, 'artifacts', appId, 'public', 'data', 'resources'),
         {
@@ -654,18 +693,63 @@ export default function App() {
         author: '',
         fileName: '',
         fileType: '',
+        fileUrl: '',
         content: '',
         note: '',
       });
+      setSelectedFile(null);
       setShowResModal(false);
-      showToast('자료가 공유 자료실에 등록되었습니다.');
+      showToast('원본 파일이 공유 자료실에 등록되었습니다.');
     } catch (err) {
-      console.error(err);
-      showToast('자료 등록 중 오류가 발생했습니다.', 'error');
+      console.error('File upload/save error:', err);
+      showToast(
+        '파일 업로드 중 오류가 발생했습니다. Firebase Storage 설정을 확인해 주세요.',
+        'error'
+      );
+    } finally {
+      setIsUploadingFile(false);
     }
   };
 
-  const handleDownloadResource = (res) => {
+  const handleDownloadResource = async (res) => {
+    // 1. 실제 원본 파일 URL(fileUrl)이 있으면 원본 그대로 다운로드
+    if (res.fileUrl) {
+      try {
+        if (res.fileUrl.startsWith('data:')) {
+          const a = document.createElement('a');
+          a.href = res.fileUrl;
+          a.download = res.fileName || `${res.title}`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast('원본 파일을 다운로드했습니다.');
+          return;
+        }
+        // 원격 URL(Firebase Storage)은 Blob으로 받아 원래 파일명 그대로 저장
+        const response = await fetch(res.fileUrl);
+        if (response.ok) {
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = res.fileName || `${res.title}`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('원본 파일을 다운로드했습니다.');
+          return;
+        }
+      } catch (err) {
+        console.warn('Blob download fallback to direct link:', err);
+      }
+      // CORS 등으로 fetch 실패 시 새 탭에서 원본 파일 열기/다운로드
+      window.open(res.fileUrl, '_blank', 'noopener,noreferrer');
+      showToast('원본 파일을 새 창에서 열었습니다.');
+      return;
+    }
+
+    // 2. 기존에 업로드된 샘플/텍스트 전용 자료의 경우 기존 방식 유지
     const contentText = `자료명: ${res.title}\n출처 구분: ${res.source}\n등록일: ${res.date}\n작성자/사업단: ${res.author}\n비고: ${res.note || '-'}\n\n--- 본문 / 핵심 내용 ---\n${res.content || '(등록된 본문 텍스트 없음)'}`;
     const blob = new Blob([contentText], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -678,7 +762,7 @@ export default function App() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-    showToast('자료를 다운로드했습니다.');
+    showToast('텍스트 요약본을 다운로드했습니다. (이전에 올린 자료는 다시 업로드해 주세요)');
   };
 
   const handleSaveQa = async (e) => {
@@ -1630,16 +1714,24 @@ ${query}`;
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowDDayModal(false)}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                  onClick={() => {
+                    setShowResModal(false);
+                    setSelectedFile(null);
+                  }}
+                  disabled={isUploadingFile}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800"
+                  disabled={isUploadingFile}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:bg-indigo-400"
                 >
-                  추가
+                  {isUploadingFile && (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  )}
+                  {isUploadingFile ? '업로드 중...' : '자료 등록'}
                 </button>
               </div>
             </form>
