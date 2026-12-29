@@ -338,7 +338,7 @@ export default function App() {
       if (savedNotice) setNotice(savedNotice);
       const savedMsgs = readLocal(LOCAL_KEYS.aiMessages, null);
       if (savedMsgs && savedMsgs.length > 0) setMessages(savedMsgs);
-      setUser({ uid: 'local-user' });
+      showToast('답변 내용을 포함한 Q&A 항목을 입력해 주세요.', 'error');
       return;
     }
 
@@ -1340,7 +1340,7 @@ ${query}`;
                     type="text"
                     value={qaSearch}
                     onChange={(e) => setQaSearch(e.target.value)}
-                    placeholder="질문 제목, 질의 내용, 답변 검색..."
+                    placeholder="질의 내용, 답변 검색..."
                     className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
                   />
                 </div>
@@ -1457,16 +1457,6 @@ ${query}`;
 
                       {isExpanded && (
                         <div className="mt-4 space-y-3 border-t border-slate-100 pt-3 text-sm">
-                          {qa.question && (
-                            <div className="rounded-xl bg-slate-50 p-3">
-                              <span className="mb-1 block text-xs font-bold text-slate-500">
-                                Q. 질의 내용
-                              </span>
-                              <p className="whitespace-pre-wrap text-slate-700">
-                                {qa.question}
-                              </p>
-                            </div>
-                          )}
                           <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
                             <span className="mb-1 block text-xs font-bold text-indigo-700">
                               A. 답변 내용
@@ -1790,22 +1780,6 @@ ${query}`;
               </button>
             </div>
             <form onSubmit={handleSaveQa} className="space-y-4">
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  질문 제목 *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={qaForm.title}
-                  onChange={(e) =>
-                    setQaForm({ ...qaForm, title: e.target.value })
-                  }
-                  placeholder="예: 박사수료생 연구장학금 지원 가능 여부"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
-              </div>
-
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -1874,15 +1848,16 @@ ${query}`;
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  질의 내용
+                  질의 내용 *
                 </label>
-                <textarea
-                  rows={3}
-                  value={qaForm.question}
+                <input
+                  type="text"
+                  required
+                  value={qaForm.title}
                   onChange={(e) =>
-                    setQaForm({ ...qaForm, question: e.target.value })
+                    setQaForm({ ...qaForm, title: e.target.value })
                   }
-                  placeholder="질문 내용을 자세히 입력해 주세요."
+                  placeholder="예: 박사수료생 연구장학금 지원 가능 여부"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
