@@ -9,6 +9,7 @@ import {
 import {
   getFirestore,
   collection,
+  getDocs,
   onSnapshot,
   addDoc,
   deleteDoc,
@@ -16,12 +17,6 @@ import {
   setDoc,
   serverTimestamp,
 } from 'firebase/firestore';
-import {
-  getStorage,
-  ref as storageRef,
-  uploadBytes,
-  getDownloadURL,
-} from 'firebase/storage';
 import {
   FileText,
   MessageSquare,
@@ -84,13 +79,11 @@ const isFirebaseConfigured = Boolean(
 let app = null;
 let auth = null;
 let db = null;
-let storage = null;
 
 if (isFirebaseConfigured) {
   app = initializeApp(parsedFirebaseConfig);
   auth = getAuth(app);
   db = getFirestore(app);
-  storage = getStorage(app);
 }
 
 const appId = typeof __app_id !== 'undefined' ? __app_id : 'bk21-hub-default';
@@ -621,21 +614,11 @@ export default function App() {
     }
 
     setIsUploadingFile(true);
-    let uploadedFileUrl = resForm.fileUrl || '';
 
     try {
-      // 1. Firebase Storage에 실제 원본 파일 업로드
-      if (selectedFile && isFirebaseConfigured && storage) {
-        const safeName = `${Date.now()}_${selectedFile.name}`;
-        const fileRef = storageRef(
-          storage,
-          `artifacts/${appId}/resources/${safeName}`
-        );
-        await uploadBytes(fileRef, selectedFile);
-        uploadedFileUrl = await getDownloadURL(fileRef);
-      } else if (selectedFile && (!isFirebaseConfigured || !db)) {
-        // 로컬 모드에서는 Data URL로 원본 보관
-        uploadedFileUrl = await new Promise((resolve, reject) => {
+      let dataUrl = '';
+      if (selectedFile) {
+        dataUrl = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result || ''));
           reader.onerror = reject;
@@ -650,7 +633,7 @@ export default function App() {
         author: resForm.author.trim() || '대학원실/미기재',
         fileName: resForm.fileName,
         fileType: resForm.fileType || 'application/octet-stream',
-        fileUrl: uploadedFileUrl,
+        fileUrl: !isFirebaseConfigured || !db ? dataUrl : '',
         content: resForm.content.trim(),
         note: resForm.note.trim(),
       };
@@ -679,13 +662,39 @@ export default function App() {
         return;
       }
 
-      await addDoc(
+      // 무료 Firestore 용량 제한(1MB)을 피하기 위해 원본 파일을 700KB 단위로 분할 저장
+      const CHUNK_SIZE = 700000;
+      const chunkCount = dataUrl ? Math.ceil(dataUrl.length / CHUNK_SIZE) : 0;
+
+      const docRef = await addDoc(
         collection(db, 'artifacts', appId, 'public', 'data', 'resources'),
         {
           ...newItem,
+          hasChunks: chunkCount > 0,
+          chunkCount,
           createdAt: serverTimestamp(),
         }
       );
+
+      if (chunkCount > 0) {
+        const chunksCol = collection(
+          db,
+          'artifacts',
+          appId,
+          'public',
+          'data',
+          'resources',
+          docRef.id,
+          'fileChunks'
+        );
+        for (let i = 0; i < chunkCount; i++) {
+          await setDoc(doc(chunksCol, String(i).padStart(5, '0')), {
+            index: i,
+            data: dataUrl.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE),
+          });
+        }
+      }
+
       setResForm({
         title: '',
         source: '교육부',
@@ -702,54 +711,67 @@ export default function App() {
       showToast('원본 파일이 공유 자료실에 등록되었습니다.');
     } catch (err) {
       console.error('File upload/save error:', err);
-      showToast(
-        '파일 업로드 중 오류가 발생했습니다. Firebase Storage 설정을 확인해 주세요.',
-        'error'
-      );
+      showToast('파일 업로드 중 오류가 발생했습니다.', 'error');
     } finally {
       setIsUploadingFile(false);
     }
   };
 
   const handleDownloadResource = async (res) => {
-    // 1. 실제 원본 파일 URL(fileUrl)이 있으면 원본 그대로 다운로드
-    if (res.fileUrl) {
+    // 1. 무료 Firestore 분할 저장된 원본 파일 복원 및 다운로드
+    if (res.hasChunks && isFirebaseConfigured && db) {
       try {
-        if (res.fileUrl.startsWith('data:')) {
+        showToast('원본 파일을 준비 중입니다...');
+        const chunksSnap = await getDocs(
+          collection(
+            db,
+            'artifacts',
+            appId,
+            'public',
+            'data',
+            'resources',
+            res.id,
+            'fileChunks'
+          )
+        );
+        if (!chunksSnap.empty) {
+          const sorted = chunksSnap.docs
+            .map((d) => d.data())
+            .sort((a, b) => a.index - b.index);
+          const fullDataUrl = sorted.map((c) => c.data).join('');
           const a = document.createElement('a');
-          a.href = res.fileUrl;
+          a.href = fullDataUrl;
           a.download = res.fileName || `${res.title}`;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
-          showToast('원본 파일을 다운로드했습니다.');
-          return;
-        }
-        // 원격 URL(Firebase Storage)은 Blob으로 받아 원래 파일명 그대로 저장
-        const response = await fetch(res.fileUrl);
-        if (response.ok) {
-          const blob = await response.blob();
-          const url = URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = res.fileName || `${res.title}`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          URL.revokeObjectURL(url);
           showToast('원본 파일을 다운로드했습니다.');
           return;
         }
       } catch (err) {
-        console.warn('Blob download fallback to direct link:', err);
+        console.error('Chunk download error:', err);
+        showToast('원본 파일 다운로드 중 오류가 발생했습니다.', 'error');
+        return;
       }
-      // CORS 등으로 fetch 실패 시 새 탭에서 원본 파일 열기/다운로드
-      window.open(res.fileUrl, '_blank', 'noopener,noreferrer');
-      showToast('원본 파일을 새 창에서 열었습니다.');
-      return;
     }
 
-    // 2. 원본 파일이 저장되지 않은 기존 자료 안내 (.txt 강제 생성 제거)
+    // 2. 기존 fileUrl(로컬 Data URL 등)이 있으면 원본 그대로 다운로드
+    if (res.fileUrl) {
+      try {
+        const a = document.createElement('a');
+        a.href = res.fileUrl;
+        a.download = res.fileName || `${res.title}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast('원본 파일을 다운로드했습니다.');
+        return;
+      } catch (err) {
+        console.warn('Direct download error:', err);
+      }
+    }
+
+    // 3. 원본 파일이 저장되지 않은 기존 자료 안내
     showToast(
       '이 자료는 원본 파일이 저장되기 전에 등록된 항목입니다. 삭제 후 PDF·HWP·워드·엑셀 파일을 다시 업로드해 주세요.',
       'error'
