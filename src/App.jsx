@@ -54,7 +54,7 @@ const DEPLOY_FIREBASE_CONFIG = {
   messagingSenderId: '1061702566234',
   appId: '1:1061702566234:web:bebe0182be963ec247b363',
 };
-const DEPLOY_GEMINI_API_KEY =
+const DEPLOY_GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
   (typeof process !== 'undefined' && process.env?.VITE_GEMINI_API_KEY) || ''; // Vercel 환경변수 또는 배포 시 API 키 입력
 
 // ==========================================
