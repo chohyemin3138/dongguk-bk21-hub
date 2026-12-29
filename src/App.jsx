@@ -55,7 +55,7 @@ const DEPLOY_FIREBASE_CONFIG = {
   messagingSenderId: '1061702566234',
   appId: '1:1061702566234:web:bebe0182be963ec247b363',
 };
-const DEPLOY_GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
+const DEPLOY_GEMINI_API_KEY =
   (typeof process !== 'undefined' && process.env?.VITE_GEMINI_API_KEY) || '';
 
 // ==========================================
@@ -993,12 +993,74 @@ ${query}`;
         });
         return;
       }
+
+      // 자료 공유실에 업로드된 원본 파일(PDF 등)을 직접 읽어 AI에 전달
+      const contentParts = [{ text: userPrompt }];
+      const supportedMimePrefixes = [
+        'application/pdf',
+        'image/',
+        'text/',
+      ];
+
+      for (const res of displayResources) {
+        if (res.isSeed) continue;
+        const mimeType = (res.fileType || '').toLowerCase();
+        const isPdf =
+          mimeType === 'application/pdf' ||
+          (res.fileName || '').toLowerCase().endsWith('.pdf');
+        const isSupported =
+          isPdf || supportedMimePrefixes.some((p) => mimeType.startsWith(p));
+        if (!isSupported) continue;
+
+        let dataUrl = res.fileUrl || '';
+        if (!dataUrl && res.hasChunks && isFirebaseConfigured && db) {
+          try {
+            const chunksSnap = await getDocs(
+              collection(
+                db,
+                'artifacts',
+                appId,
+                'public',
+                'data',
+                'resources',
+                res.id,
+                'fileChunks'
+              )
+            );
+            if (!chunksSnap.empty) {
+              const sorted = chunksSnap.docs
+                .map((d) => d.data())
+                .sort((a, b) => a.index - b.index);
+              dataUrl = sorted.map((c) => c.data).join('');
+            }
+          } catch (err) {
+            console.warn('AI file chunk load failed:', res.fileName, err);
+          }
+        }
+
+        if (dataUrl && dataUrl.includes(',')) {
+          const base64Data = dataUrl.split(',')[1];
+          // 너무 큰 요청 방지 (약 15MB 이하 base64만 첨부)
+          if (base64Data && base64Data.length < 20000000) {
+            contentParts.push({
+              text: `\n[첨부 원본 파일: ${res.title} (${res.fileName})]`,
+            });
+            contentParts.push({
+              inlineData: {
+                mimeType: isPdf ? 'application/pdf' : res.fileType,
+                data: base64Data,
+              },
+            });
+          }
+        }
+      }
+
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
       const response = await fetchWithBackoff(apiUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: userPrompt }] }],
+          contents: [{ parts: contentParts }],
           systemInstruction: { parts: [{ text: systemPrompt }] },
         }),
       });
