@@ -749,26 +749,20 @@ export default function App() {
       return;
     }
 
-    // 2. 기존에 업로드된 샘플/텍스트 전용 자료의 경우 기존 방식 유지
-    const contentText = `자료명: ${res.title}\n출처 구분: ${res.source}\n등록일: ${res.date}\n작성자/사업단: ${res.author}\n비고: ${res.note || '-'}\n\n--- 본문 / 핵심 내용 ---\n${res.content || '(등록된 본문 텍스트 없음)'}`;
-    const blob = new Blob([contentText], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = res.fileName?.endsWith('.txt')
-      ? res.fileName
-      : `${res.title}.txt`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showToast('텍스트 요약본을 다운로드했습니다. (이전에 올린 자료는 다시 업로드해 주세요)');
+    // 2. 원본 파일이 저장되지 않은 기존 자료 안내 (.txt 강제 생성 제거)
+    showToast(
+      '이 자료는 원본 파일이 저장되기 전에 등록된 항목입니다. 삭제 후 PDF·HWP·워드·엑셀 파일을 다시 업로드해 주세요.',
+      'error'
+    );
   };
 
+  // ------------------------------------------
+  // Handlers: Q&A
+  // ------------------------------------------
   const handleSaveQa = async (e) => {
     e.preventDefault();
     if (!user || !qaForm.title.trim() || !qaForm.answer.trim()) {
-      showToast('질문 제목과 답변 내용을 입력해 주세요.', 'error');
+      showToast('질의 내용과 답변 내용을 입력해 주세요.', 'error');
       return;
     }
     const newItem = {
@@ -827,6 +821,9 @@ export default function App() {
     }
   };
 
+  // ------------------------------------------
+  // Handlers: Delete Confirmation
+  // ------------------------------------------
   const confirmDelete = async () => {
     if (!deleteTarget || !user) return;
     if (deleteTarget.isSeed) {
@@ -871,6 +868,9 @@ export default function App() {
     }
   };
 
+  // ------------------------------------------
+  // Handler: AI Grounded Search (Gemini API)
+  // ------------------------------------------
   const savePrivateMessage = async (msg) => {
     const payload = { ...msg, createdAtMs: Date.now() };
     if (!isFirebaseConfigured || !db || !user) {
@@ -963,6 +963,14 @@ ${query}`;
 
     try {
       const apiKey = DEPLOY_GEMINI_API_KEY || '';
+      if (!apiKey) {
+        await savePrivateMessage({
+          role: 'assistant',
+          text: 'Gemini API 키가 설정되지 않았습니다. Vercel 환경변수(VITE_GEMINI_API_KEY)를 확인해 주세요.',
+          isError: true,
+        });
+        return;
+      }
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
       const response = await fetchWithBackoff(apiUrl, {
         method: 'POST',
@@ -974,18 +982,6 @@ ${query}`;
       });
 
       const result = await response.json();
-      if (!response.ok || result?.error) {
-        console.error('Gemini API response error:', result?.error);
-        await savePrivateMessage({
-          role: 'assistant',
-          text: apiKey
-            ? `AI 호출 오류(${result?.error?.message || response.status})가 발생했습니다. API 키 설정을 확인해 주세요.`
-            : 'Gemini API 키가 설정되지 않았습니다. Vercel 환경변수(VITE_GEMINI_API_KEY)를 확인해 주세요.',
-          isError: true,
-        });
-        return;
-      }
-
       const text =
         result?.candidates?.[0]?.content?.parts?.[0]?.text ||
         '등록된 자료에서 확인되지 않습니다.';
@@ -1003,6 +999,7 @@ ${query}`;
     }
   };
 
+  // Filtered Lists
   const filteredResources = displayResources.filter((r) => {
     const matchSource = resFilter === '전체' || r.source === resFilter;
     const matchSearch =
@@ -1024,6 +1021,7 @@ ${query}`;
     return matchSource && matchSearch;
   });
 
+  // Helper to highlight [근거 출처] box in AI answers
   const renderAiMessage = (text) => {
     const marker = '[근거 출처]';
     if (text.includes(marker)) {
@@ -1714,24 +1712,16 @@ ${query}`;
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowResModal(false);
-                    setSelectedFile(null);
-                  }}
-                  disabled={isUploadingFile}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                  onClick={() => setShowDDayModal(false)}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
-                  disabled={isUploadingFile}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:bg-indigo-400"
+                  className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800"
                 >
-                  {isUploadingFile && (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  )}
-                  {isUploadingFile ? '업로드 중...' : '자료 등록'}
+                  추가
                 </button>
               </div>
             </form>
@@ -1867,16 +1857,24 @@ ${query}`;
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowResModal(false)}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+                  onClick={() => {
+                    setShowResModal(false);
+                    setSelectedFile(null);
+                  }}
+                  disabled={isUploadingFile}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800"
+                  disabled={isUploadingFile}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-800 disabled:bg-indigo-400"
                 >
-                  자료 등록
+                  {isUploadingFile && (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  )}
+                  {isUploadingFile ? '업로드 중...' : '자료 등록'}
                 </button>
               </div>
             </form>
