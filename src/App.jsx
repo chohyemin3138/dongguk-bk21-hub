@@ -890,6 +890,18 @@ ${query}`;
       });
 
       const result = await response.json();
+      if (!response.ok || result?.error) {
+        console.error('Gemini API response error:', result?.error);
+        await savePrivateMessage({
+          role: 'assistant',
+          text: apiKey
+            ? `AI 호출 오류(${result?.error?.message || response.status})가 발생했습니다. API 키 설정을 확인해 주세요.`
+            : 'Gemini API 키가 설정되지 않았습니다. Vercel 환경변수(VITE_GEMINI_API_KEY)를 확인해 주세요.',
+          isError: true,
+        });
+        return;
+      }
+
       const text =
         result?.candidates?.[0]?.content?.parts?.[0]?.text ||
         '등록된 자료에서 확인되지 않습니다.';
@@ -1728,6 +1740,21 @@ ${query}`;
                     className="hidden"
                   />
                 </label>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  본문 / 핵심 내용 (AI 검색용 텍스트)
+                </label>
+                <textarea
+                  rows={4}
+                  value={resForm.content}
+                  onChange={(e) =>
+                    setResForm({ ...resForm, content: e.target.value })
+                  }
+                  placeholder="PDF/HWP 파일은 텍스트가 자동 추출되지 않으므로, AI가 답변에 참고할 핵심 조항이나 내용을 이곳에 붙여넣어 주세요."
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
               </div>
 
               <div>
