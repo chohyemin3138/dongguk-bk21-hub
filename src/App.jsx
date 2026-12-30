@@ -1124,7 +1124,7 @@ ${query}`;
               ) : (
                 <div>
                   <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-wider text-indigo-200">
-                    최신 지침 변경 · 공지
+                    안내
                   </span>
                   <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-white">
                     {notice}
