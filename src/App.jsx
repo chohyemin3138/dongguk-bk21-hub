@@ -55,7 +55,7 @@ const DEPLOY_FIREBASE_CONFIG = {
   messagingSenderId: '1061702566234',
   appId: '1:1061702566234:web:bebe0182be963ec247b363',
 };
-const DEPLOY_GEMINI_API_KEY = import.meta.env.VITE_GEMINI_API_KEY || '';
+const DEPLOY_GEMINI_API_KEY =
   (typeof process !== 'undefined' && process.env?.VITE_GEMINI_API_KEY) || '';
 
 // ==========================================
@@ -275,7 +275,7 @@ export default function App() {
   const [qas, setQas] = useState([]);
   const [ddays, setDdays] = useState([]);
   const [notice, setNotice] = useState(
-    '5단계 BK21사업 준비팀(TF) 및 대학원실 공용 업무 허브입니다. 모든 자료와 Q&A는 실시간으로 공유됩니다.'
+    '5단계 BK21사업 준비 공동 협업 포털입니다. 이 페이지에 등록되는 모든 자료, Q&A, 핵심일정 및 공지 내용은 실시간으로 공유됩니다.'
   );
 
   const [toast, setToast] = useState(null);
@@ -1072,10 +1072,10 @@ ${query}`;
             </div>
             <div>
               <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl">
-                5단계 BK21 사업 준비 업무 허브
+                동국대학교 5단계 BK21 사업 준비 업무 허브
               </h1>
               <p className="text-xs text-slate-500">
-                동국대학교 대학원실 · 13개 준비팀(TF) 공동 협업 포털
+                동국대학교 대학원실 · 5단계 BK21사업 준비 공동 협업 포털
               </p>
             </div>
           </div>
@@ -1163,11 +1163,11 @@ ${query}`;
             2. Q&A 정보
           </a>
           <a
-            href="#section-ai"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+            href="#section-eli"
+            className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-800 transition hover:bg-orange-100"
           >
             <Sparkles className="h-4 w-4" />
-            2-2. Q&A 검색 도우미
+            챗봇(ELI) 활용하기
           </a>
           <a
             href="#section-dday"
@@ -1464,106 +1464,87 @@ ${query}`;
             </div>
           </div>
 
-          <div id="section-ai" className="space-y-4 scroll-mt-20 pt-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-indigo-700" />
-              <h3 className="text-base font-bold text-slate-900">
-                2-2. Q&A 검색 도우미
-              </h3>
+          <div id="section-eli" className="space-y-4 scroll-mt-20 pt-2">
+            <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+              <Sparkles className="h-5 w-5 text-orange-500" />
+              <h2 className="text-lg font-bold text-slate-900">
+                챗봇(ELI) 활용하기
+              </h2>
             </div>
 
-            <div className="flex h-[380px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-5 py-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-700 text-white">
-                    <Sparkles className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900">
-                      2-2. Q&A 검색 도우미
-                    </h4>
-                    <p className="text-xs text-slate-500">
-                      현재 2. Q&A 정보 {displayQas.length}건을 실시간 참조합니다.
-                    </p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800">
-                    개인별 대화 분리 보호
-                  </span>
-                  <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-800">
-                    출처 없는 추측 금지 모드
-                  </span>
-                  <button
-                    onClick={handleClearMyChat}
-                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 transition hover:bg-slate-100"
-                    title="현재 접속자의 대화 기록만 삭제"
+            <div className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50/80 via-white to-amber-50/60 p-5 shadow-sm">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                  <a
+                    href="https://gs.dongguk.edu/main"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="동국대학교 일반대학원 홈페이지 열기 (오른쪽 아래 ELI 아이콘 클릭)"
+                    className="group relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-2 border-orange-200 bg-white shadow-md transition hover:scale-105 hover:border-orange-400 hover:shadow-lg"
                   >
-                    내 대화 비우기
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex-1 space-y-4 overflow-y-auto p-5">
-                {messages.map((msg, idx) => (
-                  <div
-                    key={msg.id || idx}
-                    className={`flex ${
-                      msg.role === 'user' ? 'justify-end' : 'justify-start'
-                    }`}
-                  >
-                    <div
-                      className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm shadow-sm ${
-                        msg.role === 'user'
-                          ? 'bg-indigo-700 text-white'
-                          : msg.isError
-                          ? 'border border-red-200 bg-red-50 text-red-800'
-                          : 'border border-slate-200 bg-slate-50 text-slate-800'
-                      }`}
+                    <svg
+                      viewBox="0 0 100 100"
+                      className="h-16 w-16"
+                      aria-label="ELI 챗봇 아이콘"
                     >
-                      {msg.role === 'user'
-                        ? msg.text
-                        : renderAiMessage(msg.text)}
-                    </div>
-                  </div>
-                ))}
-                {isAiLoading && (
-                  <div className="flex justify-start">
-                    <div className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600">
-                      <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                      2. Q&A 정보에서 근거를 찾는 중...
-                    </div>
-                  </div>
-                )}
-                <div ref={chatEndRef} />
-              </div>
+                      <ellipse cx="26" cy="40" rx="16" ry="20" fill="#fff" stroke="#7c6f64" strokeWidth="2.2" transform="rotate(-15 26 40)" />
+                      <ellipse cx="27" cy="40" rx="9" ry="12" fill="#f3d5b5" transform="rotate(-15 27 40)" />
+                      <ellipse cx="74" cy="40" rx="16" ry="20" fill="#fff" stroke="#7c6f64" strokeWidth="2.2" transform="rotate(15 74 40)" />
+                      <ellipse cx="73" cy="40" rx="9" ry="12" fill="#f3d5b5" transform="rotate(15 73 40)" />
+                      <circle cx="50" cy="40" r="21" fill="#fff" stroke="#7c6f64" strokeWidth="2.2" />
+                      <ellipse cx="37" cy="44" rx="5" ry="6" fill="#f27405" />
+                      <ellipse cx="63" cy="44" rx="5" ry="6" fill="#f27405" />
+                      <circle cx="43" cy="37" r="2.6" fill="#5c4b3f" />
+                      <circle cx="57" cy="37" r="2.6" fill="#5c4b3f" />
+                      <path d="M47 44 Q50 53 45 55 Q49 57 53 53 Q52 48 53 44" fill="#fff" stroke="#7c6f64" strokeWidth="2" strokeLinecap="round" />
+                      <path d="M35 58 L65 58 L69 78 Q50 82 31 78 Z" fill="#f27405" stroke="#c25700" strokeWidth="1.8" />
+                      <text x="50" y="72" textAnchor="middle" fill="#fff" fontSize="13" fontWeight="800" fontFamily="sans-serif">
+                        ELI
+                      </text>
+                      <rect x="38" y="79" width="9" height="10" rx="4" fill="#fff" stroke="#7c6f64" strokeWidth="2" />
+                      <rect x="53" y="79" width="9" height="10" rx="4" fill="#fff" stroke="#7c6f64" strokeWidth="2" />
+                    </svg>
+                    <span className="absolute -bottom-1 rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
+                      ELI 열기
+                    </span>
+                  </a>
 
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  handleSendMessage();
-                }}
-                className="border-t border-slate-200 bg-slate-50 px-4 py-3"
-              >
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    placeholder="등록된 2. Q&A 정보를 바탕으로 질문하세요 (예: 박사수료생 연구장학금 기준은?)"
-                    className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
-                    disabled={isAiLoading}
-                  />
-                  <button
-                    type="submit"
-                    disabled={isAiLoading || !chatInput.trim()}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-700 text-white transition hover:bg-indigo-800 disabled:bg-slate-300"
-                    title="질문 전송"
-                  >
-                    <Send className="h-4 w-4" />
-                  </button>
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-md border border-orange-200 bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800">
+                        폐쇄형 AI 챗봇
+                      </span>
+                      <span className="text-sm font-bold text-slate-900">
+                        동국대학교 일반대학원 ELI 챗봇
+                      </span>
+                    </div>
+                    <ul className="list-inside list-disc space-y-1 text-sm leading-relaxed text-slate-700">
+                      <li>
+                        <strong>접속 방법:</strong> 일반대학원 홈페이지 접속 후 <strong>오른쪽 아래 ELI 아이콘을 클릭</strong>해야 접속됩니다.
+                      </li>
+                      <li>
+                        <strong>학습 정보:</strong> 일반대학원 학사제도와 <strong>5단계 BK21 공식 안내 정보</strong>를 학습한 폐쇄형 챗봇입니다. (필요시 활용해 주세요.)
+                      </li>
+                    </ul>
+                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">
+                      <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
+                      <span>
+                        질문하실 때는 <strong>&lsquo;BK21&rsquo;</strong>을 함께 언급하여 문의하시는 것이 정확합니다.
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              </form>
+
+                <a
+                  href="https://gs.dongguk.edu/main"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
+                >
+                  <Sparkles className="h-4 w-4" />
+                  홈페이지에서 ELI 실행
+                </a>
+              </div>
             </div>
           </div>
         </section>
