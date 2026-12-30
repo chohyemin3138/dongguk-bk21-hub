@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { initializeApp } from 'firebase/app';
 import {
   getAuth,
@@ -9,12 +9,12 @@ import {
 import {
   getFirestore,
   collection,
-  getDocs,
   onSnapshot,
   addDoc,
   deleteDoc,
   doc,
   setDoc,
+  getDocs,
   serverTimestamp,
 } from 'firebase/firestore';
 import {
@@ -32,20 +32,18 @@ import {
   X,
   ChevronDown,
   ChevronUp,
-  Send,
   BookOpen,
   AlertCircle,
   Loader2,
   Edit3,
   Clock,
-  Tag,
   User,
   Upload,
+  ExternalLink,
 } from 'lucide-react';
 
 // ==========================================
-// 0. 웹 배포 시 아래 값만 입력하면 즉시 작동합니다.
-//    (비워두면 미리보기 환경 변수를 자동 사용합니다)
+// 0. Firebase 설정
 // ==========================================
 const DEPLOY_FIREBASE_CONFIG = {
   apiKey: 'AIzaSyCW_W9Y1DuSadEezLCXRb3-7pHrdsRm_r0',
@@ -55,12 +53,7 @@ const DEPLOY_FIREBASE_CONFIG = {
   messagingSenderId: '1061702566234',
   appId: '1:1061702566234:web:bebe0182be963ec247b363',
 };
-const DEPLOY_GEMINI_API_KEY =
-  (typeof process !== 'undefined' && process.env?.VITE_GEMINI_API_KEY) || '';
 
-// ==========================================
-// 1. Firebase Initialization (with safe fallback)
-// ==========================================
 let parsedFirebaseConfig = null;
 try {
   if (DEPLOY_FIREBASE_CONFIG.apiKey) {
@@ -93,7 +86,6 @@ const LOCAL_KEYS = {
   qas: `${appId}_qas`,
   ddays: `${appId}_ddays`,
   notice: `${appId}_notice`,
-  aiMessages: `${appId}_ai_messages_private`,
 };
 
 const readLocal = (key, fallback) => {
@@ -114,7 +106,7 @@ const writeLocal = (key, value) => {
 };
 
 // ==========================================
-// 2. Constants & Initial Seed Data
+// 1. 초기 샘플 데이터 및 상수
 // ==========================================
 const SEED_RESOURCES = [
   {
@@ -129,10 +121,7 @@ const SEED_RESOURCES = [
 5단계 BK21사업은 연구중심대학 체제 강화와 신진연구인력 및 석·박사급 인재의 안정적 연구환경 조성을 목표로 한다.
 
 [p.8 / Ⅱ. 참여교수 자격 기준]
-교육연구단(팀)에 참여하는 전임교원은 신청 마감일 기준 본교 재직 중이며, 정년 잔여기간이 사업 기간의 1/2 이상인 자를 원칙으로 한다. 단, 정년 잔여기간이 1/2 미만이라도 교내 규정상 대체 인력 확약 시 일부 예외를 인정한다.
-
-[p.14 / Ⅲ. 대학원생 연구장학금 지원]
-참여 대학원생 지원 기준은 석사과정 월 100만 원 이상, 박사과정 월 160만 원 이상, 박사수료생(연구생 등록자) 월 130만 원 이상으로 상향 조정될 예정이다.`,
+교육연구단(팀)에 참여하는 전임교원은 신청 마감일 기준 본교 재직 중이며, 정년 잔여기간이 사업 기간의 1/2 이상인 자를 원칙으로 한다.`,
     note: '교육부 공청회 배포 자료 기준(가상 예시)',
     isSeed: true,
   },
@@ -145,10 +134,7 @@ const SEED_RESOURCES = [
     fileName: '동국대_BK21_사업비_집행지침.txt',
     fileType: 'text/plain',
     content: `[제5조 / 연구비 집행 마감]
-당해 연도 회계 마감을 위한 모든 연구비 및 일반수용비 집행 건은 2027년 1월 30일 17:00까지 전자결재 상신 및 증빙 제출이 완료되어야 한다.
-
-[제12조 / 해외학술대회 참가 지원]
-참여 대학원생이 주저자(제1저자 또는 교신저자)로 논문을 발표하는 국제학술대회에 한하여 등록비, 항공료 및 체재비를 지원한다. 온라인 참가의 경우 등록비만 실비 지원한다.`,
+당해 연도 회계 마감을 위한 모든 연구비 및 일반수용비 집행 건은 2027년 1월 30일 17:00까지 전자결재 상신 및 증빙 제출이 완료되어야 한다.`,
     note: '교내 내부 규정 요약본(가상 예시)',
     isSeed: true,
   },
@@ -161,24 +147,11 @@ const SEED_QAS = [
     question:
       '박사과정 수료 후 연구생 등록을 완료한 학생도 5단계 BK21 연구장학금을 받을 수 있나요?',
     answer:
-      '네, 가능합니다. 5단계 BK21사업 기본계획(안) p.14에 따르면 박사수료생(연구생 등록자)에 한하여 월 130만 원 이상을 기준으로 지원하도록 명시되어 있습니다. 단, 주 40시간 이상 교육·연구에 전념해야 하며 4대 보험 직장가입자는 제외됩니다.',
+      '네, 가능합니다. 5단계 BK21사업 기본계획(안) p.14에 따르면 박사수료생(연구생 등록자)에 한하여 월 130만 원 이상을 기준으로 지원하도록 명시되어 있습니다.',
     sourceType: 'BK21 홈페이지',
     sourceDetail: '',
     answerDate: '2026-12-22',
     author: '대학원실',
-    isSeed: true,
-  },
-  {
-    id: 'seed-qa-2',
-    title: '온라인 국제학술대회 참가 시 체재비 지원 가능 여부',
-    question:
-      '참여 대학원생이 해외 국제학술대회에 온라인(화상)으로 발표할 경우 체재비나 항공료 정산이 가능한가요?',
-    answer:
-      '불가합니다. 교내 BK21 사업비 집행 지침 제12조에 따라 온라인 참가의 경우에는 학술대회 등록비만 실비 지원되며, 항공료 및 체재비는 지원되지 않습니다.',
-    sourceType: '개별 유선 문의',
-    sourceDetail: '',
-    answerDate: '2026-12-26',
-    author: 'AI융합교육연구단 TF',
     isSeed: true,
   },
 ];
@@ -186,13 +159,13 @@ const SEED_QAS = [
 const SEED_DDAYS = [
   {
     id: 'seed-dday-1',
-    title: '신청 현황 조사서 제출 마감',
+    title: "[대학원실] '5단계 BK21사업 신청 계획 조사서' 제출",
     date: '2027-01-13',
   },
   {
     id: 'seed-dday-2',
-    title: '연구비 집행 마감',
-    date: '2027-01-30',
+    title: '[교육부] 5단계 BK21 기본계획 시안 의견수렴',
+    date: '2027-02-05',
   },
 ];
 
@@ -205,7 +178,7 @@ const QA_SOURCES = [
 ];
 
 // ==========================================
-// 3. Helper Functions
+// 2. 유틸리티 함수
 // ==========================================
 const calculateDDay = (targetDateStr) => {
   if (!targetDateStr) return '';
@@ -243,39 +216,40 @@ const getQASourceBadgeClass = (sourceType) => {
   }
 };
 
-const fetchWithBackoff = async (url, options, maxRetries = 3) => {
-  let delay = 1000;
-  for (let i = 0; i < maxRetries; i++) {
-    try {
-      const response = await fetch(url, options);
-      if (response.ok) return response;
-      if (response.status === 429 || response.status >= 500) {
-        await new Promise((r) => setTimeout(r, delay));
-        delay *= 2;
-      } else {
-        return response;
-      }
-    } catch (err) {
-      if (i === maxRetries - 1) throw err;
-      await new Promise((r) => setTimeout(r, delay));
-      delay *= 2;
-    }
+const fileToBase64 = (file) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || '');
+      const base64 = result.includes(',') ? result.split(',')[1] : result;
+      resolve(base64);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+
+const base64ToBlob = (base64, mimeType) => {
+  const byteChars = atob(base64);
+  const byteNumbers = new Array(byteChars.length);
+  for (let i = 0; i < byteChars.length; i++) {
+    byteNumbers[i] = byteChars.charCodeAt(i);
   }
-  throw new Error('요청이 여러 번 실패했습니다. 잠시 후 다시 시도해주세요.');
+  const byteArray = new Uint8Array(byteNumbers);
+  return new Blob([byteArray], {
+    type: mimeType || 'application/octet-stream',
+  });
 };
 
 // ==========================================
-// 4. Main App Component
+// 3. 메인 App 컴포넌트
 // ==========================================
 export default function App() {
   const [user, setUser] = useState(null);
-  const [activeTab, setActiveTab] = useState('ai');
-
   const [resources, setResources] = useState([]);
   const [qas, setQas] = useState([]);
   const [ddays, setDdays] = useState([]);
   const [notice, setNotice] = useState(
-    '5단계 BK21사업 준비 공동 협업 포털입니다. 이 페이지에 등록되는 모든 자료, Q&A, 핵심일정 및 공지 내용은 실시간으로 공유됩니다.'
+    '1. 자료 공유실, 2. Q&A 정보, 3. 핵심일정 D-Day의 모든 내용은 실시간으로 공유됩니다.\n챗봇(ELI)은 일반대학원 홈페이지로 연결되어 이용하실 수 있습니다.'
   );
 
   const [toast, setToast] = useState(null);
@@ -293,6 +267,8 @@ export default function App() {
   const [resSearch, setResSearch] = useState('');
   const [resFilter, setResFilter] = useState('전체');
   const [showResModal, setShowResModal] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [isUploadingFile, setIsUploadingFile] = useState(false);
   const [resForm, setResForm] = useState({
     title: '',
     source: '교육부',
@@ -300,12 +276,10 @@ export default function App() {
     author: '',
     fileName: '',
     fileType: '',
-    fileUrl: '',
     content: '',
     note: '',
   });
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [isUploadingFile, setIsUploadingFile] = useState(false);
+
   const [qaSearch, setQaSearch] = useState('');
   const [qaSourceFilter, setQaSourceFilter] = useState('전체');
   const [showQaModal, setShowQaModal] = useState(false);
@@ -320,18 +294,9 @@ export default function App() {
   });
   const [expandedQaId, setExpandedQaId] = useState(null);
 
-  const WELCOME_MESSAGE = {
-    role: 'assistant',
-    text: '안녕하세요! 2. Q&A 정보만을 근거로 답변하는 5단계 BK21 AI 검색 도우미입니다. 이 대화 내용은 현재 접속한 사용자 본인에게만 표시되며 다른 이용자와 공유되지 않습니다.',
-    isWelcome: true,
-  };
-  const [messages, setMessages] = useState([WELCOME_MESSAGE]);
-  const [chatInput, setChatInput] = useState('');
-  const [isAiLoading, setIsAiLoading] = useState(false);
-  const chatEndRef = useRef(null);
-
   const [deleteTarget, setDeleteTarget] = useState(null);
 
+  // Firebase Auth
   useEffect(() => {
     if (!isFirebaseConfigured || !auth) {
       setResources(readLocal(LOCAL_KEYS.resources, []));
@@ -339,8 +304,6 @@ export default function App() {
       setDdays(readLocal(LOCAL_KEYS.ddays, []));
       const savedNotice = readLocal(LOCAL_KEYS.notice, null);
       if (savedNotice) setNotice(savedNotice);
-      const savedMsgs = readLocal(LOCAL_KEYS.aiMessages, null);
-      if (savedMsgs && savedMsgs.length > 0) setMessages(savedMsgs);
       setUser({ uid: 'local-user' });
       return;
     }
@@ -356,43 +319,23 @@ export default function App() {
           await signInAnonymously(auth);
         }
       } catch (err) {
-        if (
-          err?.code === 'auth/configuration-not-found' ||
-          err?.code === 'auth/operation-not-allowed'
-        ) {
-          let fallbackUid = readLocal(`${appId}_fallback_uid`, null);
-          if (!fallbackUid) {
-            fallbackUid = `anon-${Date.now()}-${Math.random()
-              .toString(36)
-              .slice(2, 8)}`;
-            writeLocal(`${appId}_fallback_uid`, fallbackUid);
-          }
-          setUser({ uid: fallbackUid });
-        } else {
-          console.error('Auth error:', err);
-        }
+        console.warn('Auth fallback:', err);
+        setUser({ uid: `anon-${Date.now()}` });
       }
     };
     initAuth();
     const unsubscribe = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
+      if (currentUser) setUser(currentUser);
     });
     return () => unsubscribe();
   }, []);
 
+  // Firestore Listeners
   useEffect(() => {
     if (!user || !isFirebaseConfigured || !db) return;
 
-    const resRef = collection(
-      db,
-      'artifacts',
-      appId,
-      'public',
-      'data',
-      'resources'
-    );
     const unsubRes = onSnapshot(
-      resRef,
+      collection(db, 'artifacts', appId, 'public', 'data', 'resources'),
       (snapshot) => {
         const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
         list.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
@@ -401,9 +344,8 @@ export default function App() {
       (err) => console.error('Resources snapshot error:', err)
     );
 
-    const qaRef = collection(db, 'artifacts', appId, 'public', 'data', 'qas');
     const unsubQa = onSnapshot(
-      qaRef,
+      collection(db, 'artifacts', appId, 'public', 'data', 'qas'),
       (snapshot) => {
         const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
         list.sort((a, b) =>
@@ -414,16 +356,8 @@ export default function App() {
       (err) => console.error('QAs snapshot error:', err)
     );
 
-    const ddayRef = collection(
-      db,
-      'artifacts',
-      appId,
-      'public',
-      'data',
-      'ddays'
-    );
     const unsubDDay = onSnapshot(
-      ddayRef,
+      collection(db, 'artifacts', appId, 'public', 'data', 'ddays'),
       (snapshot) => {
         const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
         list.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
@@ -432,17 +366,8 @@ export default function App() {
       (err) => console.error('DDays snapshot error:', err)
     );
 
-    const noticeRef = doc(
-      db,
-      'artifacts',
-      appId,
-      'public',
-      'data',
-      'settings',
-      'notice'
-    );
     const unsubNotice = onSnapshot(
-      noticeRef,
+      doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'notice'),
       (docSnap) => {
         if (docSnap.exists() && docSnap.data().text) {
           setNotice(docSnap.data().text);
@@ -451,55 +376,25 @@ export default function App() {
       (err) => console.error('Notice snapshot error:', err)
     );
 
-    const privateChatRef = collection(
-      db,
-      'artifacts',
-      appId,
-      'users',
-      user.uid,
-      'ai_messages'
-    );
-    const unsubPrivateChat = onSnapshot(
-      privateChatRef,
-      (snapshot) => {
-        if (snapshot.empty) {
-          setMessages([WELCOME_MESSAGE]);
-          return;
-        }
-        const list = snapshot.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
-        setMessages([WELCOME_MESSAGE, ...list]);
-      },
-      (err) => console.error('Private chat snapshot error:', err)
-    );
-
     return () => {
       unsubRes();
       unsubQa();
       unsubDDay();
       unsubNotice();
-      unsubPrivateChat();
     };
   }, [user]);
 
-  useEffect(() => {
-    if (activeTab === 'ai') {
-      chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }
-  }, [messages, activeTab]);
-
-  const displayResources =
-    resources.length > 0 ? resources : SEED_RESOURCES;
+  const displayResources = resources.length > 0 ? resources : SEED_RESOURCES;
   const displayQas = qas.length > 0 ? qas : SEED_QAS;
   const displayDdays = [...(ddays.length > 0 ? ddays : SEED_DDAYS)].sort(
     (a, b) => (a.date || '').localeCompare(b.date || '')
   );
 
+  // Handlers
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      showToast('현재 페이지 링크가 복사되었습니다. 팀원들과 공유하세요!');
+      showToast('현재 페이지 링크가 복사되었습니다.');
     } catch {
       const input = document.createElement('input');
       input.value = window.location.href;
@@ -518,32 +413,26 @@ export default function App() {
       setNotice(text);
       writeLocal(LOCAL_KEYS.notice, text);
       setIsEditingNotice(false);
-      showToast('공지 배너가 로컬에 업데이트되었습니다.');
+      showToast('안내 문구가 업데이트되었습니다.');
       return;
     }
     try {
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'notice'),
-        {
-          text,
-          updatedAt: serverTimestamp(),
-        }
+        { text, updatedAt: serverTimestamp() }
       );
       setIsEditingNotice(false);
-      showToast('공지 배너가 업데이트되었습니다.');
+      showToast('안내 문구가 업데이트되었습니다.');
     } catch (err) {
       console.error(err);
-      showToast('공지 저장 중 오류가 발생했습니다.', 'error');
+      showToast('저장 중 오류가 발생했습니다.', 'error');
     }
   };
 
   const handleAddDDay = async (e) => {
     e.preventDefault();
     if (!user || !newDDay.title.trim() || !newDDay.date) return;
-    const item = {
-      title: newDDay.title.trim(),
-      date: newDDay.date,
-    };
+    const item = { title: newDDay.title.trim(), date: newDDay.date };
     if (!isFirebaseConfigured || !db) {
       const updated = [
         ...ddays,
@@ -553,16 +442,13 @@ export default function App() {
       writeLocal(LOCAL_KEYS.ddays, updated);
       setNewDDay({ title: '', date: '' });
       setShowDDayModal(false);
-      showToast('핵심 일정이 로컬에 추가되었습니다.');
+      showToast('핵심 일정이 추가되었습니다.');
       return;
     }
     try {
       await addDoc(
         collection(db, 'artifacts', appId, 'public', 'data', 'ddays'),
-        {
-          ...item,
-          createdAt: serverTimestamp(),
-        }
+        { ...item, createdAt: serverTimestamp() }
       );
       setNewDDay({ title: '', date: '' });
       setShowDDayModal(false);
@@ -576,32 +462,13 @@ export default function App() {
   const handleFileUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
     setSelectedFile(file);
-    const ext = file.name.split('.').pop()?.toLowerCase();
-    const isTextReadable = ['txt', 'md', 'csv', 'json', 'log'].includes(ext);
-
-    if (isTextReadable) {
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const text = String(ev.target?.result || '').slice(0, 15000);
-        setResForm((prev) => ({
-          ...prev,
-          fileName: file.name,
-          fileType: file.type || 'text/plain',
-          content: prev.content ? `${prev.content}\n\n${text}` : text,
-        }));
-        showToast('원본 파일이 첨부되었으며 텍스트가 자동 추출되었습니다.');
-      };
-      reader.readAsText(file);
-    } else {
-      setResForm((prev) => ({
-        ...prev,
-        fileName: file.name,
-        fileType: file.type || 'application/octet-stream',
-      }));
-      showToast('원본 파일이 첨부되었습니다. 등록 시 원본 그대로 업로드됩니다.');
-    }
+    setResForm((prev) => ({
+      ...prev,
+      fileName: file.name,
+      fileType: file.type || 'application/octet-stream',
+    }));
+    showToast(`파일이 선택되었습니다: ${file.name}`);
   };
 
   const handleSaveResource = async (e) => {
@@ -610,90 +477,68 @@ export default function App() {
       showToast('자료명을 입력해 주세요.', 'error');
       return;
     }
-    if (!resForm.fileName) {
+    if (!selectedFile && !resForm.fileName) {
       showToast('파일첨부를 해주세요.', 'error');
       return;
     }
 
     setIsUploadingFile(true);
-
     try {
-      let dataUrl = '';
-      if (selectedFile) {
-        dataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result || ''));
-          reader.onerror = reject;
-          reader.readAsDataURL(selectedFile);
-        });
-      }
+      let chunkCount = 0;
+      const base64Data = selectedFile ? await fileToBase64(selectedFile) : '';
+      const CHUNK_SIZE = 700000;
 
       const newItem = {
         title: resForm.title.trim(),
         source: resForm.source,
         date: resForm.date,
         author: resForm.author.trim() || '대학원실/미기재',
-        fileName: resForm.fileName,
-        fileType: resForm.fileType || 'application/octet-stream',
-        fileUrl: !isFirebaseConfigured || !db ? dataUrl : '',
-        content: resForm.content.trim(),
+        fileName: selectedFile ? selectedFile.name : resForm.fileName,
+        fileType: selectedFile
+          ? selectedFile.type || 'application/octet-stream'
+          : resForm.fileType || 'application/octet-stream',
         note: resForm.note.trim(),
       };
 
       if (!isFirebaseConfigured || !db) {
         const updated = [
-          { id: `local-res-${Date.now()}`, ...newItem },
+          { id: `local-res-${Date.now()}`, ...newItem, base64Data },
           ...resources,
         ].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
         setResources(updated);
         writeLocal(LOCAL_KEYS.resources, updated);
-        setResForm({
-          title: '',
-          source: '교육부',
-          date: new Date().toISOString().split('T')[0],
-          author: '',
-          fileName: '',
-          fileType: '',
-          fileUrl: '',
-          content: '',
-          note: '',
-        });
-        setSelectedFile(null);
-        setShowResModal(false);
-        showToast('원본 파일이 로컬 자료실에 등록되었습니다.');
-        return;
-      }
-
-      // 무료 Firestore 용량 제한(1MB)을 피하기 위해 원본 파일을 700KB 단위로 분할 저장
-      const CHUNK_SIZE = 700000;
-      const chunkCount = dataUrl ? Math.ceil(dataUrl.length / CHUNK_SIZE) : 0;
-
-      const docRef = await addDoc(
-        collection(db, 'artifacts', appId, 'public', 'data', 'resources'),
-        {
-          ...newItem,
-          hasChunks: chunkCount > 0,
-          chunkCount,
-          createdAt: serverTimestamp(),
+      } else {
+        const chunks = [];
+        for (let i = 0; i < base64Data.length; i += CHUNK_SIZE) {
+          chunks.push(base64Data.slice(i, i + CHUNK_SIZE));
         }
-      );
+        chunkCount = chunks.length;
 
-      if (chunkCount > 0) {
-        const chunksCol = collection(
-          db,
-          'artifacts',
-          appId,
-          'public',
-          'data',
-          'resources',
-          docRef.id,
-          'fileChunks'
+        const docRef = await addDoc(
+          collection(db, 'artifacts', appId, 'public', 'data', 'resources'),
+          {
+            ...newItem,
+            chunkCount,
+            hasChunks: chunkCount > 0,
+            createdAt: serverTimestamp(),
+          }
         );
-        for (let i = 0; i < chunkCount; i++) {
-          await setDoc(doc(chunksCol, String(i).padStart(5, '0')), {
-            index: i,
-            data: dataUrl.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE),
-          });
+
+        for (let i = 0; i < chunks.length; i++) {
+          await setDoc(
+            doc(
+              db,
+              'artifacts',
+              appId,
+              'public',
+              'data',
+              'resources',
+              docRef.id,
+              'chunks',
+              `chunk_${String(i).padStart(4, '0')}`
+            ),
+            { index: i, data: chunks[i] }
+          );
         }
       }
 
@@ -704,15 +549,14 @@ export default function App() {
         author: '',
         fileName: '',
         fileType: '',
-        fileUrl: '',
         content: '',
         note: '',
       });
       setSelectedFile(null);
       setShowResModal(false);
-      showToast('원본 파일이 공유 자료실에 등록되었습니다.');
+      showToast('원본 파일이 자료 공유실에 등록되었습니다.');
     } catch (err) {
-      console.error('File upload/save error:', err);
+      console.error('Upload error:', err);
       showToast('파일 업로드 중 오류가 발생했습니다.', 'error');
     } finally {
       setIsUploadingFile(false);
@@ -720,10 +564,9 @@ export default function App() {
   };
 
   const handleDownloadResource = async (res) => {
-    // 1. 무료 Firestore 분할 저장된 원본 파일 복원 및 다운로드
-    if (res.hasChunks && isFirebaseConfigured && db) {
-      try {
-        showToast('원본 파일을 준비 중입니다...');
+    try {
+      if (res.hasChunks && isFirebaseConfigured && db) {
+        showToast('원본 파일을 준비하는 중입니다...');
         const chunksSnap = await getDocs(
           collection(
             db,
@@ -733,60 +576,54 @@ export default function App() {
             'data',
             'resources',
             res.id,
-            'fileChunks'
+            'chunks'
           )
         );
-        if (!chunksSnap.empty) {
-          const sorted = chunksSnap.docs
-            .map((d) => d.data())
-            .sort((a, b) => a.index - b.index);
-          const fullDataUrl = sorted.map((c) => c.data).join('');
-          const a = document.createElement('a');
-          a.href = fullDataUrl;
-          a.download = res.fileName || `${res.title}`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          showToast('원본 파일을 다운로드했습니다.');
-          return;
-        }
-      } catch (err) {
-        console.error('Chunk download error:', err);
-        showToast('원본 파일 다운로드 중 오류가 발생했습니다.', 'error');
-        return;
-      }
-    }
-
-    // 2. 기존 fileUrl(로컬 Data URL 등)이 있으면 원본 그대로 다운로드
-    if (res.fileUrl) {
-      try {
+        const sortedChunks = chunksSnap.docs
+          .map((d) => d.data())
+          .sort((a, b) => a.index - b.index);
+        const fullBase64 = sortedChunks.map((c) => c.data).join('');
+        const blob = base64ToBlob(fullBase64, res.fileType);
+        const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
-        a.href = res.fileUrl;
+        a.href = url;
         a.download = res.fileName || `${res.title}`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+        URL.revokeObjectURL(url);
         showToast('원본 파일을 다운로드했습니다.');
         return;
-      } catch (err) {
-        console.warn('Direct download error:', err);
       }
-    }
 
-    // 3. 원본 파일이 저장되지 않은 기존 자료 안내
-    showToast(
-      '이 자료는 원본 파일이 저장되기 전에 등록된 항목입니다. 삭제 후 PDF·HWP·워드·엑셀 파일을 다시 업로드해 주세요.',
-      'error'
-    );
+      if (res.base64Data) {
+        const blob = base64ToBlob(res.base64Data, res.fileType);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = res.fileName || `${res.title}`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('원본 파일을 다운로드했습니다.');
+        return;
+      }
+
+      showToast(
+        '예시 샘플 파일입니다. 새 자료를 업로드하면 원본 형식으로 다운로드됩니다.',
+        'error'
+      );
+    } catch (err) {
+      console.error('Download error:', err);
+      showToast('파일 다운로드 중 오류가 발생했습니다.', 'error');
+    }
   };
 
-  // ------------------------------------------
-  // Handlers: Q&A
-  // ------------------------------------------
   const handleSaveQa = async (e) => {
     e.preventDefault();
     if (!user || !qaForm.title.trim() || !qaForm.answer.trim()) {
-      showToast('질의 내용과 답변 내용을 입력해 주세요.', 'error');
+      showToast('질문 제목과 답변 내용을 입력해 주세요.', 'error');
       return;
     }
     const newItem = {
@@ -820,7 +657,7 @@ export default function App() {
         author: '',
       });
       setShowQaModal(false);
-      showToast('질의응답이 로컬 아카이브에 등록되었습니다.');
+      showToast('질의응답이 등록되었습니다.');
       return;
     }
     try {
@@ -838,23 +675,15 @@ export default function App() {
         author: '',
       });
       setShowQaModal(false);
-      showToast('질의응답이 아카이브에 등록되었습니다.');
+      showToast('질의응답이 등록되었습니다.');
     } catch (err) {
       console.error(err);
       showToast('Q&A 등록 중 오류가 발생했습니다.', 'error');
     }
   };
 
-  // ------------------------------------------
-  // Handlers: Delete Confirmation
-  // ------------------------------------------
   const confirmDelete = async () => {
     if (!deleteTarget || !user) return;
-    if (deleteTarget.isSeed) {
-      showToast('샘플 데이터는 새 데이터를 등록하면 자동으로 대체됩니다.', 'error');
-      setDeleteTarget(null);
-      return;
-    }
     if (!isFirebaseConfigured || !db) {
       if (deleteTarget.type === 'resource') {
         const updated = resources.filter((r) => r.id !== deleteTarget.id);
@@ -892,133 +721,11 @@ export default function App() {
     }
   };
 
-  // ------------------------------------------
-  // Handler: AI Grounded Search (Gemini API)
-  // ------------------------------------------
-  const savePrivateMessage = async (msg) => {
-    const payload = { ...msg, createdAtMs: Date.now() };
-    if (!isFirebaseConfigured || !db || !user) {
-      setMessages((prev) => {
-        const next = [...prev, payload];
-        writeLocal(
-          LOCAL_KEYS.aiMessages,
-          next.filter((m) => !m.isWelcome)
-        );
-        return next;
-      });
-      return;
-    }
-    try {
-      await addDoc(
-        collection(db, 'artifacts', appId, 'users', user.uid, 'ai_messages'),
-        payload
-      );
-    } catch (err) {
-      console.error('Private message save error:', err);
-      setMessages((prev) => [...prev, payload]);
-    }
-  };
-
-  const handleClearMyChat = async () => {
-    if (!isFirebaseConfigured || !db || !user) {
-      setMessages([WELCOME_MESSAGE]);
-      writeLocal(LOCAL_KEYS.aiMessages, []);
-      showToast('내 AI 대화 기록이 초기화되었습니다.');
-      return;
-    }
-    try {
-      const myMsgs = messages.filter((m) => m.id);
-      await Promise.all(
-        myMsgs.map((m) =>
-          deleteDoc(
-            doc(db, 'artifacts', appId, 'users', user.uid, 'ai_messages', m.id)
-          )
-        )
-      );
-      showToast('내 AI 대화 기록이 초기화되었습니다.');
-    } catch (err) {
-      console.error(err);
-      showToast('대화 초기화 중 오류가 발생했습니다.', 'error');
-    }
-  };
-
-  const handleSendMessage = async (presetQuery = null) => {
-    const query = (presetQuery ?? chatInput).trim();
-    if (!query || isAiLoading) return;
-
-    setChatInput('');
-    setIsAiLoading(true);
-    await savePrivateMessage({ role: 'user', text: query });
-
-    const qasContext = displayQas
-      .map(
-        (q, i) =>
-          `[Q&A ${i + 1}] 제목: ${q.title} | 출처: ${q.sourceType}${
-            q.sourceDetail ? `(${q.sourceDetail})` : ''
-          } | 답변일: ${q.answerDate}\n질의: ${q.question || '-'}\n답변: ${
-            q.answer
-          }`
-      )
-      .join('\n\n');
-
-    const systemPrompt = `당신은 '5단계 BK21 사업 준비 업무 허브'의 Q&A 검색 도우미입니다.
-반드시 아래 규칙을 엄격하게 준수하세요:
-1. 현재 제공된 [2. Q&A 정보]에 있는 내용에만 근거하여 답변하세요.
-2. Q&A 정보에 근거가 없거나 답변을 확실할 수 없는 경우 절대 추측하거나 일반 상식으로 보완하지 말고 반드시 "등록된 Q&A 정보에서 확인되지 않습니다."라고만 안내하세요.
-3. 답변은 반드시 "답변 내용 [출처]" 형식으로 작성하세요. (예: 박사수료생 연구장학금은 월 130만 원 이상 지원됩니다. [Q&A: 박사수료생의 연구장학금 지원 가능 여부 / BK21 홈페이지])`;
-
-    const userPrompt = `=== [2. Q&A 정보] ===
-${qasContext || '등록된 Q&A 없음'}
-
-=== [사용자 질문] ===
-${query}`;
-
-    try {
-      const apiKey = DEPLOY_GEMINI_API_KEY || '';
-      if (!apiKey) {
-        await savePrivateMessage({
-          role: 'assistant',
-          text: 'Gemini API 키가 설정되지 않았습니다. Vercel 환경변수(VITE_GEMINI_API_KEY)를 확인해 주세요.',
-          isError: true,
-        });
-        return;
-      }
-
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-      const response = await fetchWithBackoff(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ parts: [{ text: userPrompt }] }],
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-        }),
-      });
-
-      const result = await response.json();
-      const text =
-        result?.candidates?.[0]?.content?.parts?.[0]?.text ||
-        '등록된 Q&A 정보에서 확인되지 않습니다.';
-
-      await savePrivateMessage({ role: 'assistant', text });
-    } catch (err) {
-      console.error('Gemini API error:', err);
-      await savePrivateMessage({
-        role: 'assistant',
-        text: 'AI 응답을 불러오는 중 일시적인 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.',
-        isError: true,
-      });
-    } finally {
-      setIsAiLoading(false);
-    }
-  };
-
-  // Filtered Lists
   const filteredResources = displayResources.filter((r) => {
     const matchSource = resFilter === '전체' || r.source === resFilter;
     const matchSearch =
       !resSearch.trim() ||
       r.title?.toLowerCase().includes(resSearch.toLowerCase()) ||
-      r.content?.toLowerCase().includes(resSearch.toLowerCase()) ||
       r.author?.toLowerCase().includes(resSearch.toLowerCase());
     return matchSource && matchSearch;
   });
@@ -1034,25 +741,6 @@ ${query}`;
     return matchSource && matchSearch;
   });
 
-  // Helper to render AI answers in '답변 [출처]' format
-  const renderAiMessage = (text) => {
-    const isNotFound =
-      text.includes('등록된 자료에서 확인되지 않습니다') ||
-      text.includes('등록된 Q&A 정보에서 확인되지 않습니다');
-    return (
-      <div
-        className={`whitespace-pre-wrap leading-relaxed ${
-          isNotFound ? 'font-medium text-amber-800' : 'text-slate-800'
-        }`}
-      >
-        {isNotFound && (
-          <AlertCircle className="mr-1.5 inline h-4 w-4 text-amber-600" />
-        )}
-        {text}
-      </div>
-    );
-  };
-
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 font-sans">
       {toast && (
@@ -1066,6 +754,7 @@ ${query}`;
         </div>
       )}
 
+      {/* Header */}
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
@@ -1093,6 +782,7 @@ ${query}`;
       </header>
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
+        {/* Notice Banner */}
         <section className="rounded-2xl border border-indigo-100 bg-indigo-900 p-4 text-white shadow-sm sm:px-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
@@ -1106,7 +796,7 @@ ${query}`;
                     value={noticeInput}
                     onChange={(e) => setNoticeInput(e.target.value)}
                     className="w-full min-w-[260px] resize-y rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-sm leading-relaxed text-white placeholder-indigo-200 focus:outline-none focus:ring-2 focus:ring-white/40 sm:w-[460px]"
-                    placeholder="최신 지침 변경/공지 내용을 입력하세요 (Enter로 줄바꿈)"
+                    placeholder="안내 내용을 입력하세요 (Enter로 줄바꿈)"
                   />
                   <div className="flex gap-2">
                     <button
@@ -1149,6 +839,7 @@ ${query}`;
           </div>
         </section>
 
+        {/* Navigation */}
         <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
           <a
             href="#section-resources"
@@ -1166,7 +857,7 @@ ${query}`;
           </a>
           <a
             href="#section-eli"
-            className="inline-flex items-center gap-2 rounded-xl border border-orange-200 bg-orange-50 px-4 py-2 text-sm font-semibold text-orange-800 transition hover:bg-orange-100"
+            className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-100"
           >
             <Sparkles className="h-4 w-4" />
             챗봇(ELI) 활용하기
@@ -1180,361 +871,362 @@ ${query}`;
           </a>
         </nav>
 
-        <section id="section-info" className="space-y-6 scroll-mt-20 pt-2">
-          <div id="section-resources" className="space-y-4 scroll-mt-20">
-            <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-              <FileText className="h-5 w-5 text-indigo-700" />
-              <h2 className="text-lg font-bold text-slate-900">1. 자료 공유실</h2>
+        {/* 1. 자료 공유실 */}
+        <section id="section-resources" className="space-y-4 scroll-mt-20">
+          <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+            <FileText className="h-5 w-5 text-indigo-700" />
+            <h2 className="text-lg font-bold text-slate-900">1. 자료 공유실</h2>
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              <div className="relative min-w-[200px] flex-1">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={resSearch}
+                  onChange={(e) => setResSearch(e.target.value)}
+                  placeholder="자료명, 작성자 검색..."
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {['전체', ...RESOURCE_SOURCES].map((src) => (
+                  <button
+                    key={src}
+                    type="button"
+                    onClick={() => setResFilter(src)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      resFilter === src
+                        ? 'bg-indigo-700 text-white'
+                        : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {src}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-1 flex-wrap items-center gap-2">
-                <div className="relative min-w-[200px] flex-1">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                  <input
-                    type="text"
-                    value={resSearch}
-                    onChange={(e) => setResSearch(e.target.value)}
-                    placeholder="자료명, 작성자 검색..."
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {['전체', ...RESOURCE_SOURCES].map((src) => (
-                    <button
-                      key={src}
-                      type="button"
-                      onClick={() => setResFilter(src)}
-                      className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                        resFilter === src
-                          ? 'bg-indigo-700 text-white'
-                          : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                      }`}
-                    >
-                      {src}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <button
+              type="button"
+              onClick={() => setShowResModal(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-800"
+            >
+              <Plus className="h-4 w-4" />
+              새 자료 등록
+            </button>
+          </div>
 
-              <button
-                type="button"
-                onClick={() => setShowResModal(true)}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-800"
-              >
-                <Plus className="h-4 w-4" />
-                새 자료 등록
-              </button>
-            </div>
-
-            {resources.length === 0 && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
-                현재는 초기 <strong>예시 샘플 자료</strong>가 표시되고 있습니다. 우측 상단의 <strong>[새 자료 등록]</strong> 버튼으로 실제 파일을 올려보세요.
+          <div className="space-y-3">
+            {filteredResources.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
+                검색 조건에 맞는 자료가 없습니다.
               </div>
+            ) : (
+              filteredResources.map((res) => (
+                <div
+                  key={res.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-200"
+                >
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex-1 space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${getSourceBadgeClass(
+                            res.source
+                          )}`}
+                        >
+                          {res.source}
+                        </span>
+                        {res.isSeed && (
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                            샘플
+                          </span>
+                        )}
+                      </div>
+                      <h4 className="text-base font-bold text-slate-900">
+                        {res.title}
+                      </h4>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
+                        <span className="flex items-center gap-1">
+                          <FileText className="h-3.5 w-3.5" />
+                          {res.fileName}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <Calendar className="h-3.5 w-3.5" />
+                          {res.date}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <User className="h-3.5 w-3.5" />
+                          {res.author}
+                        </span>
+                      </div>
+                      {res.note && (
+                        <p className="text-xs text-slate-400">
+                          비고: {res.note}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadResource(res)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-100"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        다운로드
+                      </button>
+                      {!res.isSeed && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDeleteTarget({
+                              type: 'resource',
+                              id: res.id,
+                              title: res.title,
+                            })
+                          }
+                          className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                          title="자료 삭제"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))
             )}
+          </div>
+        </section>
 
-            <div className="space-y-3">
-              {filteredResources.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
-                  검색 조건에 맞는 자료가 없습니다.
-                </div>
-              ) : (
-                filteredResources.map((res) => (
+        {/* 2. Q&A 정보 */}
+        <section id="section-qa" className="space-y-4 scroll-mt-20 pt-2">
+          <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+            <MessageSquare className="h-5 w-5 text-indigo-700" />
+            <h2 className="text-lg font-bold text-slate-900">2. Q&A 정보</h2>
+          </div>
+
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-1 flex-wrap items-center gap-2">
+              <div className="relative min-w-[200px] flex-1">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={qaSearch}
+                  onChange={(e) => setQaSearch(e.target.value)}
+                  placeholder="질의 내용, 답변 검색..."
+                  className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
+                />
+              </div>
+              <select
+                value={qaSourceFilter}
+                onChange={(e) => setQaSourceFilter(e.target.value)}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none"
+              >
+                <option value="전체">전체 출처</option>
+                {QA_SOURCES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              onClick={() => setShowQaModal(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-800"
+            >
+              <Plus className="h-4 w-4" />
+              Q&A 등록
+            </button>
+          </div>
+
+          <div className="space-y-3">
+            {filteredQas.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
+                검색 조건에 맞는 Q&A가 없습니다.
+              </div>
+            ) : (
+              filteredQas.map((qa) => {
+                const isExpanded = expandedQaId === qa.id;
+                return (
                   <div
-                    key={res.id}
+                    key={qa.id}
                     className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-200"
                   >
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div
+                      className="flex cursor-pointer flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+                      onClick={() =>
+                        setExpandedQaId(isExpanded ? null : qa.id)
+                      }
+                    >
                       <div className="flex-1 space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2">
                           <span
-                            className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${getSourceBadgeClass(
-                              res.source
+                            className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${getQASourceBadgeClass(
+                              qa.sourceType
                             )}`}
                           >
-                            {res.source}
+                            {qa.sourceType}
+                            {qa.sourceDetail ? ` (${qa.sourceDetail})` : ''}
                           </span>
-                          {res.isSeed && (
+                          {qa.isSeed && (
                             <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
                               샘플
                             </span>
                           )}
                         </div>
-                        <h4 className="text-base font-bold text-slate-900">
-                          {res.title}
-                        </h4>
+                        <h3 className="text-base font-bold text-slate-900">
+                          {qa.title}
+                        </h3>
                         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
                           <span className="flex items-center gap-1">
-                            <FileText className="h-3.5 w-3.5" />
-                            {res.fileName}
-                          </span>
-                          <span className="flex items-center gap-1">
                             <Calendar className="h-3.5 w-3.5" />
-                            {res.date}
+                            답변일: {qa.answerDate}
                           </span>
                           <span className="flex items-center gap-1">
                             <User className="h-3.5 w-3.5" />
-                            {res.author}
+                            등록: {qa.author}
                           </span>
                         </div>
-                        {res.note && (
-                          <p className="text-xs text-slate-400">
-                            비고: {res.note}
-                          </p>
-                        )}
                       </div>
 
                       <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadResource(res)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-800 transition hover:bg-indigo-100"
-                        >
-                          <Download className="h-3.5 w-3.5" />
-                          다운로드
-                        </button>
-                        {!res.isSeed && (
+                        <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                          {isExpanded ? (
+                            <>
+                              접기 <ChevronUp className="h-3.5 w-3.5" />
+                            </>
+                          ) : (
+                            <>
+                              답변 보기 <ChevronDown className="h-3.5 w-3.5" />
+                            </>
+                          )}
+                        </span>
+                        {!qa.isSeed && (
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={(e) => {
+                              e.stopPropagation();
                               setDeleteTarget({
-                                type: 'resource',
-                                id: res.id,
-                                title: res.title,
-                              })
-                            }
+                                type: 'qa',
+                                id: qa.id,
+                                title: qa.title,
+                              });
+                            }}
                             className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                            title="자료 삭제"
+                            title="Q&A 삭제"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         )}
                       </div>
                     </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
 
-          <div id="section-qa" className="space-y-4 scroll-mt-20 pt-2">
-            <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-              <MessageSquare className="h-5 w-5 text-indigo-700" />
-              <h2 className="text-lg font-bold text-slate-900">
-                2. Q&A 정보
-              </h2>
-            </div>
-            <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-1 flex-wrap items-center gap-2">
-                <div className="relative min-w-[200px] flex-1">
-                  <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                  <input
-                    type="text"
-                    value={qaSearch}
-                    onChange={(e) => setQaSearch(e.target.value)}
-                    placeholder="질의 내용, 답변 검색..."
-                    className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm focus:border-indigo-500 focus:bg-white focus:outline-none"
-                  />
-                </div>
-                <select
-                  value={qaSourceFilter}
-                  onChange={(e) => setQaSourceFilter(e.target.value)}
-                  className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 focus:border-indigo-500 focus:outline-none"
-                >
-                  <option value="전체">전체 출처</option>
-                  {QA_SOURCES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <button
-                onClick={() => setShowQaModal(true)}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-800"
-              >
-                <Plus className="h-4 w-4" />
-                Q&A 등록
-              </button>
-            </div>
-
-            {qas.length === 0 && (
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-800">
-                현재는 초기 <strong>예시 샘플 Q&A</strong>가 표시되고 있습니다. 우측 상단의 <strong>[Q&A 등록]</strong> 버튼으로 실제 질의응답을 추가해 보세요.
-              </div>
-            )}
-
-            <div className="space-y-3">
-              {filteredQas.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
-                  검색 조건에 맞는 Q&A가 없습니다.
-                </div>
-              ) : (
-                filteredQas.map((qa) => {
-                  const isExpanded = expandedQaId === qa.id;
-                  return (
-                    <div
-                      key={qa.id}
-                      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-indigo-200"
-                    >
-                      <div
-                        className="flex cursor-pointer flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-                        onClick={() =>
-                          setExpandedQaId(isExpanded ? null : qa.id)
-                        }
-                      >
-                        <div className="flex-1 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold ${getQASourceBadgeClass(
-                                qa.sourceType
-                              )}`}
-                            >
-                              {qa.sourceType}
-                              {qa.sourceDetail ? ` (${qa.sourceDetail})` : ''}
+                    {isExpanded && (
+                      <div className="mt-4 space-y-3 border-t border-slate-100 pt-3 text-sm">
+                        {qa.question && (
+                          <div className="rounded-xl bg-slate-50 p-3">
+                            <span className="mb-1 block text-xs font-bold text-slate-500">
+                              Q. 질의 내용
                             </span>
-                            {qa.isSeed && (
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
-                                샘플
-                              </span>
-                            )}
-                          </div>
-                          <h3 className="text-base font-bold text-slate-900">
-                            {qa.title}
-                          </h3>
-                          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500">
-                            <span className="flex items-center gap-1">
-                              <Calendar className="h-3.5 w-3.5" />
-                              답변일: {qa.answerDate}
-                            </span>
-                            <span className="flex items-center gap-1">
-                              <User className="h-3.5 w-3.5" />
-                              등록: {qa.author}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                            {isExpanded ? (
-                              <>
-                                접기 <ChevronUp className="h-3.5 w-3.5" />
-                              </>
-                            ) : (
-                              <>
-                                답변 보기 <ChevronDown className="h-3.5 w-3.5" />
-                              </>
-                            )}
-                          </span>
-                          {!qa.isSeed && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setDeleteTarget({
-                                  type: 'qa',
-                                  id: qa.id,
-                                  title: qa.title,
-                                });
-                              }}
-                              className="rounded-lg border border-slate-200 p-1.5 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
-                              title="Q&A 삭제"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {isExpanded && (
-                        <div className="mt-4 space-y-3 border-t border-slate-100 pt-3 text-sm">
-                          <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
-                            <span className="mb-1 block text-xs font-bold text-indigo-700">
-                              A. 답변 내용
-                            </span>
-                            <p className="whitespace-pre-wrap leading-relaxed text-slate-800">
-                              {qa.answer}
+                            <p className="whitespace-pre-wrap text-slate-700">
+                              {qa.question}
                             </p>
                           </div>
+                        )}
+                        <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3">
+                          <span className="mb-1 block text-xs font-bold text-indigo-700">
+                            A. 답변 내용
+                          </span>
+                          <p className="whitespace-pre-wrap leading-relaxed text-slate-800">
+                            {qa.answer}
+                          </p>
                         </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          <div id="section-eli" className="space-y-4 scroll-mt-20 pt-2">
-            <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-              <Sparkles className="h-5 w-5 text-orange-500" />
-              <h2 className="text-lg font-bold text-slate-900">
-                챗봇(ELI) 활용하기
-              </h2>
-            </div>
-
-            <div className="rounded-2xl border border-orange-200 bg-gradient-to-r from-orange-50/80 via-white to-amber-50/60 p-5 shadow-sm">
-              <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                  <a
-                    href="https://gs.dongguk.edu/main"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title="동국대학교 일반대학원 홈페이지 열기 (오른쪽 아래 ELI 아이콘 클릭)"
-                    className="group relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-2 border-orange-200 bg-white shadow-md transition hover:scale-105 hover:border-orange-400 hover:shadow-lg"
-                  >
-                    <img
-                      src="/eli.png"
-                      alt="ELI 챗봇 아이콘"
-                      className="h-16 w-16 rounded-full object-contain"
-                    />
-                    <span className="absolute -bottom-1 rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
-                      ELI 열기
-                    </span>
-                  </a>
-
-                  <div className="space-y-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md border border-orange-200 bg-orange-100 px-2 py-0.5 text-xs font-bold text-orange-800">
-                        폐쇄형 AI 챗봇
-                      </span>
-                      <span className="text-sm font-bold text-slate-900">
-                        동국대학교 일반대학원 ELI 챗봇
-                      </span>
-                    </div>
-                    <ul className="list-inside list-disc space-y-1 text-sm leading-relaxed text-slate-700">
-                      <li>
-                        <strong>접속 방법:</strong> 일반대학원 홈페이지 접속 후 <strong>오른쪽 아래 ELI 아이콘을 클릭</strong>해야 접속됩니다.
-                      </li>
-                      <li>
-                        <strong>학습 정보:</strong> 일반대학원 학사제도와 <strong>5단계 BK21 공식 안내 정보</strong>를 학습한 폐쇄형 챗봇입니다. (필요시 활용해 주세요.)
-                      </li>
-                    </ul>
-                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900">
-                      <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
-                      <span>
-                        질문하실 때는 <strong>&lsquo;BK21&rsquo;</strong>을 함께 언급하여 문의하시는 것이 정확합니다.
-                      </span>
-                    </div>
+                      </div>
+                    )}
                   </div>
-                </div>
-
-                <a
-                  href="https://gs.dongguk.edu/main"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-orange-600"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  홈페이지에서 ELI 실행
-                </a>
-              </div>
-            </div>
+                );
+              })
+            )}
           </div>
         </section>
 
-        <section id="section-dday" className="space-y-4 scroll-mt-20 pt-4">
+        {/* 챗봇(ELI) 활용하기 */}
+        <section id="section-eli" className="space-y-3 scroll-mt-20 pt-2">
+          <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+            <Sparkles className="h-5 w-5 text-indigo-700" />
+            <h2 className="text-lg font-bold text-slate-900">
+              챗봇(ELI) 활용하기
+            </h2>
+          </div>
+
+          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-5 shadow-sm sm:flex-row sm:items-center">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+              <a
+                href="https://gs.dongguk.edu/main"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-indigo-200 bg-white shadow-sm transition hover:scale-105"
+                title="동국대학교 일반대학원 홈페이지 열기"
+              >
+                <img
+                  src="/eli.png"
+                  alt="ELI 챗봇 아이콘"
+                  className="h-full w-full object-contain p-1"
+                />
+                <span className="absolute bottom-0 left-0 right-0 bg-indigo-700/95 py-0.5 text-center text-[10px] font-bold text-white">
+                  ELI 열기
+                </span>
+              </a>
+
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
+                    폐쇄형 AI 챗봇
+                  </span>
+                  <h3 className="text-base font-bold text-slate-900">
+                    동국대학교 일반대학원 ELI 챗봇
+                  </h3>
+                </div>
+                <ul className="list-inside list-disc space-y-1 text-sm text-slate-700">
+                  <li>
+                    <strong>접속 방법:</strong> 일반대학원 홈페이지 접속 후
+                    오른쪽 아래 ELI 아이콘을 클릭해야 접속됩니다.
+                  </li>
+                  <li>
+                    <strong>학습 정보:</strong> 일반대학원 학사제도와 5단계
+                    BK21 공식 안내 정보를 학습한 폐쇄형 챗봇입니다. (필요시
+                    활용해 주세요.)
+                  </li>
+                </ul>
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-medium text-indigo-900">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-indigo-700" />
+                  <span>
+                    질문하실 때는 ‘BK21’을 함께 언급하여 문의하시는 것이
+                    정확합니다.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <a
+              href="https://gs.dongguk.edu/main"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800"
+            >
+              <ExternalLink className="h-4 w-4" />
+              홈페이지에서 ELI 실행
+            </a>
+          </div>
+        </section>
+
+        {/* 3. 핵심일정 D-Day */}
+        <section id="section-dday" className="space-y-4 scroll-mt-20 pt-2">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-3.5 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1559,7 +1251,7 @@ ${query}`;
                   className="group flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 transition hover:border-indigo-200 hover:bg-indigo-50/40"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="whitespace-nowrap overflow-hidden text-ellipsis text-sm font-semibold text-slate-800">
+                    <p className="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-semibold text-slate-800">
                       {item.title}
                     </p>
                     <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
@@ -1632,6 +1324,7 @@ ${query}`;
         </section>
       </main>
 
+      {/* MODAL 1: D-Day Add */}
       {showDDayModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
@@ -1694,6 +1387,7 @@ ${query}`;
         </div>
       )}
 
+      {/* MODAL 2: Resource Upload */}
       {showResModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
@@ -1772,14 +1466,14 @@ ${query}`;
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  파일 첨부 (TXT/MD/CSV는 본문 자동 추출)
+                  파일 첨부 (PDF, HWP, 워드, 엑셀 등 원본 그대로 저장)
                 </label>
                 <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3 text-xs font-medium text-slate-600 transition hover:border-indigo-400 hover:bg-indigo-50/40">
                   <Upload className="h-4 w-4 text-indigo-600" />
                   <span>
                     {resForm.fileName
                       ? `첨부됨: ${resForm.fileName}`
-                      : '클릭하여 파일 선택 (PDF, HWP, TXT, CSV 등)'}
+                      : '클릭하여 파일 선택 (PDF, HWP, DOCX, XLSX 등)'}
                   </span>
                   <input
                     type="file"
@@ -1787,21 +1481,6 @@ ${query}`;
                     className="hidden"
                   />
                 </label>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  본문 / 핵심 내용 (AI 검색용 텍스트)
-                </label>
-                <textarea
-                  rows={4}
-                  value={resForm.content}
-                  onChange={(e) =>
-                    setResForm({ ...resForm, content: e.target.value })
-                  }
-                  placeholder="PDF/HWP 파일은 텍스트가 자동 추출되지 않으므로, AI가 답변에 참고할 핵심 조항이나 내용을 이곳에 붙여넣어 주세요."
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
-                />
               </div>
 
               <div>
@@ -1822,12 +1501,8 @@ ${query}`;
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowResModal(false);
-                    setSelectedFile(null);
-                  }}
-                  disabled={isUploadingFile}
-                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                  onClick={() => setShowResModal(false)}
+                  className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
                 >
                   취소
                 </button>
@@ -1847,6 +1522,7 @@ ${query}`;
         </div>
       )}
 
+      {/* MODAL 3: Q&A Add */}
       {showQaModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
@@ -1862,6 +1538,22 @@ ${query}`;
               </button>
             </div>
             <form onSubmit={handleSaveQa} className="space-y-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-700">
+                  질문 제목 *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={qaForm.title}
+                  onChange={(e) =>
+                    setQaForm({ ...qaForm, title: e.target.value })
+                  }
+                  placeholder="예: 박사수료생 연구장학금 지원 가능 여부"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
+                />
+              </div>
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-700">
@@ -1930,16 +1622,15 @@ ${query}`;
 
               <div>
                 <label className="mb-1 block text-xs font-semibold text-slate-700">
-                  질의 내용 *
+                  질의 내용
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={qaForm.title}
+                <textarea
+                  rows={3}
+                  value={qaForm.question}
                   onChange={(e) =>
-                    setQaForm({ ...qaForm, title: e.target.value })
+                    setQaForm({ ...qaForm, question: e.target.value })
                   }
-                  placeholder="예: 박사수료생 연구장학금 지원 가능 여부"
+                  placeholder="질문 내용을 자세히 입력해 주세요."
                   className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none"
                 />
               </div>
@@ -1980,6 +1671,7 @@ ${query}`;
         </div>
       )}
 
+      {/* MODAL 4: Confirm Delete */}
       {deleteTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
           <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
