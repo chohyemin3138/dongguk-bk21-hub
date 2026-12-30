@@ -1554,19 +1554,19 @@ ${query}`;
               {displayDdays.map((item) => (
                 <div
                   key={item.id}
-                  className="group flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 transition hover:border-indigo-200 hover:bg-indigo-50/40"
+                  className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 transition hover:border-indigo-200 hover:bg-indigo-50/40"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-slate-800">
+                  <div className="min-w-0 flex-1">
+                    <p className="break-keep text-sm font-semibold leading-snug text-slate-800">
                       {item.title}
                     </p>
-                    <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
-                      <Clock className="h-3.5 w-3.5" />
-                      {item.date}
+                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                      <Clock className="h-3.5 w-3.5 shrink-0" />
+                      <span>마감일: {item.date}</span>
                     </p>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-lg bg-indigo-900 px-2.5 py-1 text-xs font-bold text-white">
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <span className="whitespace-nowrap rounded-lg bg-indigo-900 px-2.5 py-1 text-xs font-bold text-white">
                       {calculateDDay(item.date)}
                     </span>
                     {!item.isSeed && (
