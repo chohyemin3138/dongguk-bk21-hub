@@ -1482,28 +1482,11 @@ ${query}`;
                     title="동국대학교 일반대학원 홈페이지 열기 (오른쪽 아래 ELI 아이콘 클릭)"
                     className="group relative flex h-20 w-20 shrink-0 items-center justify-center rounded-full border-2 border-orange-200 bg-white shadow-md transition hover:scale-105 hover:border-orange-400 hover:shadow-lg"
                   >
-                    <svg
-                      viewBox="0 0 100 100"
-                      className="h-16 w-16"
-                      aria-label="ELI 챗봇 아이콘"
-                    >
-                      <ellipse cx="26" cy="40" rx="16" ry="20" fill="#fff" stroke="#7c6f64" strokeWidth="2.2" transform="rotate(-15 26 40)" />
-                      <ellipse cx="27" cy="40" rx="9" ry="12" fill="#f3d5b5" transform="rotate(-15 27 40)" />
-                      <ellipse cx="74" cy="40" rx="16" ry="20" fill="#fff" stroke="#7c6f64" strokeWidth="2.2" transform="rotate(15 74 40)" />
-                      <ellipse cx="73" cy="40" rx="9" ry="12" fill="#f3d5b5" transform="rotate(15 73 40)" />
-                      <circle cx="50" cy="40" r="21" fill="#fff" stroke="#7c6f64" strokeWidth="2.2" />
-                      <ellipse cx="37" cy="44" rx="5" ry="6" fill="#f27405" />
-                      <ellipse cx="63" cy="44" rx="5" ry="6" fill="#f27405" />
-                      <circle cx="43" cy="37" r="2.6" fill="#5c4b3f" />
-                      <circle cx="57" cy="37" r="2.6" fill="#5c4b3f" />
-                      <path d="M47 44 Q50 53 45 55 Q49 57 53 53 Q52 48 53 44" fill="#fff" stroke="#7c6f64" strokeWidth="2" strokeLinecap="round" />
-                      <path d="M35 58 L65 58 L69 78 Q50 82 31 78 Z" fill="#f27405" stroke="#c25700" strokeWidth="1.8" />
-                      <text x="50" y="72" textAnchor="middle" fill="#fff" fontSize="13" fontWeight="800" fontFamily="sans-serif">
-                        ELI
-                      </text>
-                      <rect x="38" y="79" width="9" height="10" rx="4" fill="#fff" stroke="#7c6f64" strokeWidth="2" />
-                      <rect x="53" y="79" width="9" height="10" rx="4" fill="#fff" stroke="#7c6f64" strokeWidth="2" />
-                    </svg>
+                    <img
+                      src="/eli.png"
+                      alt="ELI 챗봇 아이콘"
+                      className="h-16 w-16 rounded-full object-contain"
+                    />
                     <span className="absolute -bottom-1 rounded-full bg-orange-500 px-2 py-0.5 text-[10px] font-bold text-white shadow">
                       ELI 열기
                     </span>
