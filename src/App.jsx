@@ -492,7 +492,9 @@ export default function App() {
   const displayResources =
     resources.length > 0 ? resources : SEED_RESOURCES;
   const displayQas = qas.length > 0 ? qas : SEED_QAS;
-  const displayDdays = ddays.length > 0 ? ddays : SEED_DDAYS;
+  const displayDdays = [...(ddays.length > 0 ? ddays : SEED_DDAYS)].sort(
+    (a, b) => (a.date || '').localeCompare(b.date || '')
+  );
 
   const handleCopyLink = async () => {
     try {
@@ -1550,14 +1552,14 @@ ${query}`;
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {displayDdays.map((item) => (
                 <div
                   key={item.id}
-                  className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 transition hover:border-indigo-200 hover:bg-indigo-50/40"
+                  className="group flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 transition hover:border-indigo-200 hover:bg-indigo-50/40"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="break-keep text-sm font-semibold leading-snug text-slate-800">
+                    <p className="whitespace-nowrap overflow-hidden text-ellipsis text-sm font-semibold text-slate-800">
                       {item.title}
                     </p>
                     <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
