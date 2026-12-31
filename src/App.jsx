@@ -755,10 +755,10 @@ export default function App() {
       )}
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-900 text-white shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-slate-800 to-indigo-900 text-white shadow-sm">
               <BookOpen className="h-5 w-5" />
             </div>
             <div>
@@ -773,7 +773,7 @@ export default function App() {
 
           <button
             onClick={handleCopyLink}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-800"
           >
             <Link2 className="h-4 w-4" />
             <span className="hidden sm:inline">링크 공유</span>
@@ -783,11 +783,11 @@ export default function App() {
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6">
         {/* Notice Banner */}
-        <section className="rounded-2xl border border-indigo-100 bg-indigo-900 p-4 text-white shadow-sm sm:px-5">
+        <section className="rounded-2xl border border-slate-300 bg-white p-4 text-slate-900 shadow-sm sm:px-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-start gap-3">
-              <span className="mt-0.5 rounded-lg bg-white/15 p-1.5">
-                <Bell className="h-4 w-4 text-indigo-100" />
+              <span className="mt-0.5 rounded-lg border border-slate-200 bg-slate-50 p-1.5">
+                <Bell className="h-4 w-4 text-slate-700" />
               </span>
               {isEditingNotice ? (
                 <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-start">
@@ -795,19 +795,19 @@ export default function App() {
                     rows={3}
                     value={noticeInput}
                     onChange={(e) => setNoticeInput(e.target.value)}
-                    className="w-full min-w-[260px] resize-y rounded-lg border border-white/25 bg-white/10 px-3 py-1.5 text-sm leading-relaxed text-white placeholder-indigo-200 focus:outline-none focus:ring-2 focus:ring-white/40 sm:w-[460px]"
+                    className="w-full min-w-[260px] resize-y rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-sm leading-relaxed text-slate-900 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 sm:w-[460px]"
                     placeholder="안내 내용을 입력하세요 (Enter로 줄바꿈)"
                   />
                   <div className="flex gap-2">
                     <button
                       onClick={handleSaveNotice}
-                      className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-indigo-900 hover:bg-indigo-50"
+                      className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-900"
                     >
                       저장
                     </button>
                     <button
                       onClick={() => setIsEditingNotice(false)}
-                      className="rounded-lg bg-white/15 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/25"
+                      className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
                     >
                       취소
                     </button>
@@ -815,10 +815,10 @@ export default function App() {
                 </div>
               ) : (
                 <div>
-                  <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-wider text-indigo-200">
+                  <span className="mb-0.5 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     안내
                   </span>
-                  <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-white">
+                  <p className="whitespace-pre-wrap text-sm font-medium leading-relaxed text-slate-800">
                     {notice}
                   </p>
                 </div>
@@ -830,7 +830,7 @@ export default function App() {
                   setNoticeInput(notice);
                   setIsEditingNotice(true);
                 }}
-                className="inline-flex shrink-0 items-center gap-1 self-start rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-indigo-100 transition hover:bg-white/20 sm:self-center"
+                className="inline-flex shrink-0 items-center gap-1 self-start rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:self-center"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 수정
@@ -843,7 +843,7 @@ export default function App() {
         <nav className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
           <a
             href="#section-resources"
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800"
+            className="inline-flex items-center gap-2 rounded-xl bg-slate-800 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-900"
           >
             <FileText className="h-4 w-4" />
             1. 자료 공유실
@@ -857,7 +857,7 @@ export default function App() {
           </a>
           <a
             href="#section-eli"
-            className="inline-flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-100"
+            className="inline-flex items-center gap-2 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-4 py-2 text-sm font-semibold text-indigo-800 transition hover:bg-indigo-100/80"
           >
             <Sparkles className="h-4 w-4" />
             챗봇(ELI) 활용하기
@@ -873,9 +873,23 @@ export default function App() {
 
         {/* 1. 자료 공유실 */}
         <section id="section-resources" className="space-y-4 scroll-mt-20">
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-            <FileText className="h-5 w-5 text-indigo-700" />
-            <h2 className="text-lg font-bold text-slate-900">1. 자료 공유실</h2>
+          <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-slate-800 via-slate-800 to-indigo-900 px-5 py-3.5 text-white shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-indigo-100 backdrop-blur-sm">
+                <FileText className="h-5 w-5" />
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="rounded-md bg-white/95 px-2 py-0.5 text-xs font-extrabold text-slate-900">
+                  1
+                </span>
+                <h2 className="text-lg font-extrabold tracking-tight sm:text-xl">
+                  자료 공유실
+                </h2>
+              </div>
+            </div>
+            <span className="hidden rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-slate-100 sm:inline-block">
+              총 {displayResources.length}건
+            </span>
           </div>
 
           <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
@@ -898,7 +912,7 @@ export default function App() {
                     onClick={() => setResFilter(src)}
                     className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                       resFilter === src
-                        ? 'bg-indigo-700 text-white'
+                        ? 'bg-slate-800 text-white'
                         : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
                     }`}
                   >
@@ -911,9 +925,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => setShowResModal(true)}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-800"
+              className="inline-flex shrink-0 items-center justify-center gap-1 self-end rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 lg:self-auto"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               새 자료 등록
             </button>
           </div>
@@ -1003,10 +1017,24 @@ export default function App() {
         </section>
 
         {/* 2. Q&A 정보 */}
-        <section id="section-qa" className="space-y-4 scroll-mt-20 pt-2">
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-            <MessageSquare className="h-5 w-5 text-indigo-700" />
-            <h2 className="text-lg font-bold text-slate-900">2. Q&A 정보</h2>
+        <section id="section-qa" className="space-y-4 scroll-mt-20 pt-6">
+          <div className="flex items-center justify-between rounded-2xl bg-gradient-to-r from-slate-800 via-slate-800 to-indigo-900 px-5 py-3.5 text-white shadow-sm">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-indigo-100 backdrop-blur-sm">
+                <MessageSquare className="h-5 w-5" />
+              </div>
+              <div className="flex items-center gap-2.5">
+                <span className="rounded-md bg-white/95 px-2 py-0.5 text-xs font-extrabold text-slate-900">
+                  2
+                </span>
+                <h2 className="text-lg font-extrabold tracking-tight sm:text-xl">
+                  Q&A 정보
+                </h2>
+              </div>
+            </div>
+            <span className="hidden rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-semibold text-slate-100 sm:inline-block">
+              총 {displayQas.length}건
+            </span>
           </div>
 
           <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
@@ -1037,9 +1065,9 @@ export default function App() {
 
             <button
               onClick={() => setShowQaModal(true)}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-indigo-700 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-800"
+              className="inline-flex shrink-0 items-center justify-center gap-1 self-end rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 lg:self-auto"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-3.5 w-3.5" />
               Q&A 등록
             </button>
           </div>
@@ -1156,21 +1184,28 @@ export default function App() {
         </section>
 
         {/* 챗봇(ELI) 활용하기 */}
-        <section id="section-eli" className="space-y-3 scroll-mt-20 pt-2">
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
-            <Sparkles className="h-5 w-5 text-indigo-700" />
-            <h2 className="text-lg font-bold text-slate-900">
-              챗봇(ELI) 활용하기
-            </h2>
+        <section id="section-eli" className="space-y-3 scroll-mt-20 pt-6">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-700 text-white shadow-sm">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
+                챗봇(ELI) 활용하기
+              </h2>
+            </div>
+            <span className="hidden rounded-full border border-indigo-200/80 bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700 sm:inline-block">
+              폐쇄형 AI 안내
+            </span>
           </div>
 
-          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-indigo-100 bg-indigo-50/40 p-5 shadow-sm sm:flex-row sm:items-center">
+          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-center">
             <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
               <a
                 href="https://gs.dongguk.edu/main"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-indigo-200 bg-white shadow-sm transition hover:scale-105"
+                className="group relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-slate-200 bg-slate-50 shadow-sm transition hover:scale-105 hover:border-indigo-300"
                 title="동국대학교 일반대학원 홈페이지 열기"
               >
                 <img
@@ -1178,33 +1213,34 @@ export default function App() {
                   alt="ELI 챗봇 아이콘"
                   className="h-full w-full object-contain p-1"
                 />
-                <span className="absolute bottom-0 left-0 right-0 bg-indigo-700/95 py-0.5 text-center text-[10px] font-bold text-white">
+                <span className="absolute bottom-0 left-0 right-0 bg-slate-800/95 py-0.5 text-center text-[10px] font-bold text-white">
                   ELI 열기
                 </span>
               </a>
 
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
+                  <span className="rounded-full border border-indigo-200/80 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-800">
                     폐쇄형 AI 챗봇
                   </span>
                   <h3 className="text-base font-bold text-slate-900">
                     동국대학교 일반대학원 ELI 챗봇
                   </h3>
                 </div>
-                <ul className="list-inside list-disc space-y-1 text-sm text-slate-700">
+                <ul className="list-inside list-disc space-y-1 text-sm text-slate-600">
                   <li>
-                    <strong>접속 방법:</strong> 일반대학원 홈페이지 접속 후
-                    오른쪽 아래 ELI 아이콘을 클릭해야 접속됩니다.
+                    <strong className="text-slate-800">접속 방법:</strong>{' '}
+                    일반대학원 홈페이지 접속 후 오른쪽 아래 ELI 아이콘을
+                    클릭해야 접속됩니다.
                   </li>
                   <li>
-                    <strong>학습 정보:</strong> 일반대학원 학사제도와 5단계
-                    BK21 공식 안내 정보를 학습한 폐쇄형 챗봇입니다. (필요시
-                    활용해 주세요.)
+                    <strong className="text-slate-800">학습 정보:</strong>{' '}
+                    일반대학원 학사제도와 5단계 BK21 공식 안내 정보를 학습한
+                    폐쇄형 챗봇입니다. (필요시 활용해 주세요.)
                   </li>
                 </ul>
-                <div className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-xs font-medium text-indigo-900">
-                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-indigo-700" />
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0 text-indigo-600" />
                   <span>
                     질문하실 때는 ‘BK21’을 함께 언급하여 문의하시는 것이
                     정확합니다.
@@ -1217,7 +1253,7 @@ export default function App() {
               href="https://gs.dongguk.edu/main"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-800 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700"
             >
               <ExternalLink className="h-4 w-4" />
               홈페이지에서 ELI 실행
@@ -1226,61 +1262,70 @@ export default function App() {
         </section>
 
         {/* 3. 핵심일정 D-Day */}
-        <section id="section-dday" className="space-y-4 scroll-mt-20 pt-2">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <div className="mb-3.5 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Calendar className="h-5 w-5 text-indigo-700" />
-                <h2 className="text-base font-bold text-slate-900">
-                  3. 핵심일정 D-Day
-                </h2>
+        <section id="section-dday" className="space-y-4 scroll-mt-20 pt-6">
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="flex items-center justify-between bg-gradient-to-r from-slate-800 via-slate-800 to-indigo-900 px-5 py-3.5 text-white">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 text-indigo-100 backdrop-blur-sm">
+                  <Calendar className="h-5 w-5" />
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <span className="rounded-md bg-white/95 px-2 py-0.5 text-xs font-extrabold text-slate-900">
+                    3
+                  </span>
+                  <h2 className="text-lg font-extrabold tracking-tight sm:text-xl">
+                    핵심일정 D-Day
+                  </h2>
+                </div>
               </div>
               <button
                 onClick={() => setShowDDayModal(true)}
-                className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+                className="inline-flex items-center gap-1 rounded-lg border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-white/20"
               >
                 <Plus className="h-3.5 w-3.5" />
                 일정 추가
               </button>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-              {displayDdays.map((item) => (
-                <div
-                  key={item.id}
-                  className="group flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 transition hover:border-indigo-200 hover:bg-indigo-50/40"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-semibold text-slate-800">
-                      {item.title}
-                    </p>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-                      <Clock className="h-3.5 w-3.5 shrink-0" />
-                      <span>마감일: {item.date}</span>
-                    </p>
+            <div className="p-5">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                {displayDdays.map((item) => (
+                  <div
+                    key={item.id}
+                    className="group flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3.5 transition hover:border-indigo-200 hover:bg-indigo-50/40"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="overflow-hidden text-ellipsis whitespace-nowrap text-sm font-semibold text-slate-800">
+                        {item.title}
+                      </p>
+                      <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                        <Clock className="h-3.5 w-3.5 shrink-0" />
+                        <span>마감일: {item.date}</span>
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="whitespace-nowrap rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-bold text-white">
+                        {calculateDDay(item.date)}
+                      </span>
+                      {!item.isSeed && (
+                        <button
+                          onClick={() =>
+                            setDeleteTarget({
+                              type: 'dday',
+                              id: item.id,
+                              title: item.title,
+                            })
+                          }
+                          className="rounded p-1 text-slate-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
+                          title="일정 삭제"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="whitespace-nowrap rounded-lg bg-indigo-900 px-2.5 py-1 text-xs font-bold text-white">
-                      {calculateDDay(item.date)}
-                    </span>
-                    {!item.isSeed && (
-                      <button
-                        onClick={() =>
-                          setDeleteTarget({
-                            type: 'dday',
-                            id: item.id,
-                            title: item.title,
-                          })
-                        }
-                        className="rounded p-1 text-slate-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 group-hover:opacity-100"
-                        title="일정 삭제"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           </div>
 
